@@ -996,3 +996,52 @@ portfolio.**
 
 The 3D environment is the storytelling interface. The portfolio remains
 the purpose.
+
+------------------------------------------------------------------------
+
+# 17. Decisions Log — v1.1 (owner-confirmed)
+
+## Resolved open decisions
+
+-   **O-03 / O-04 (camera):** stationary camera, 360° look-around using mouse
+    drag / touch drag. No free walking or pointer lock.
+-   **O-09 (Prehistoric interaction):** cave painting and skull are
+    interactive and reveal "About Me" content.
+-   **O-10 (Prehistoric return):** a glowing hole in the cave floor returns
+    the visitor to the Grand Hall.
+-   **O-13 (visual style):** realistic direction; early build uses
+    procedural Three.js geometry and textures, structured so real `.glb`
+    models can replace them later.
+-   **O-12 (persistence):** progress is persisted in `localStorage`:
+    visited worlds, opened content, volume/mute, and skip-opening flag.
+    Repeat visits skip the exterior opening and start in the Grand Hall;
+    the opening can be replayed from a UI control.
+
+## Additional confirmed decisions
+
+-   **Circus exterior:** blue–white striped tent (not red–white); gold
+    ornaments retained.
+-   **Grand Hall layout** (from owner's floor-plan reference): circular
+    hall; visitor enters from the bottom corridor into the central floor;
+    tiered audience seating is above/around the upper level; the five
+    world curtains sit around the lower level. Abandoned, quiet, messy.
+-   **Medieval:** bed is display only (not interactive). Armor and weapons
+    are interactive with dummy content. Armor follows the reference
+    (chainmail, green cloth sleeves/skirt, brown leather straps and
+    pauldrons, dark ornate helm).
+-   **Ancient Ruins:** statues are Greek classical style. A stone plaque
+    near the foot area is inscribed with an invented non-human language;
+    the translator reveals a "journey story" (dummy content for now).
+-   **Dream:** books contain dummy content about ideas/documentation.
+-   **Audio:** one ambient track per world; procedural placeholder audio
+    for now, to be replaced by real files.
+-   **Content:** all biography, project, and discovery content is clearly
+    marked dummy placeholder data for now.
+
+## Implementation milestones delivered so far
+
+-   Milestones 0–5 initial build: app shell, stationary camera and
+    interaction system, circus exterior, Grand Hall, five worlds with
+    their interactions and return objects, shared transition controller,
+    persistence, loading overlay, WebGL fallback, accessible object list,
+    and procedural dummy ambience.
