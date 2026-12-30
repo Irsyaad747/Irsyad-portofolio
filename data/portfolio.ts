@@ -51,6 +51,22 @@ export const portfolioEntries: PortfolioEntry[] = [
     dummy: true,
   },
   {
+    id: "cyber-project-3",
+    title: "[Panel Dummy 1 — dummy]",
+    category: "Cyber · Panel",
+    summary: "[Ringkasan panel dummy pertama — isi dummy]",
+    body: "Panel dummy tambahan di fasad Cyber. Nantinya menampilkan informasi proyek atau pencapaian lainnya.",
+    dummy: true,
+  },
+  {
+    id: "cyber-project-4",
+    title: "[Panel Dummy 2 — dummy]",
+    category: "Cyber · Panel",
+    summary: "[Ringkasan panel dummy kedua — isi dummy]",
+    body: "Panel dummy tambahan di fasad Cyber. Nantinya menampilkan informasi proyek atau pencapaian lainnya.",
+    dummy: true,
+  },
+  {
     id: "cyber-drone",
     title: "[Hologram Drone — dummy]",
     category: "Cyber · Teknologi",
@@ -61,39 +77,41 @@ export const portfolioEntries: PortfolioEntry[] = [
   // ---------- Ancient Ruins ----------
   {
     id: "ruins-statue-1",
-    title: "[Patung I — dummy]",
+    title: "[Prasasti Patung I — dummy]",
     category: "Ancient Ruins · Perjalanan",
-    summary: "[Ringkasan perjalanan — isi dummy]",
-    body: "Konten dummy untuk patung pertama. Nantinya berisi bagian dari kisah perjalanan.",
-    dummy: true,
-  },
-  {
-    id: "ruins-statue-2",
-    title: "[Patung II — dummy]",
-    category: "Ancient Ruins · Pembelajaran",
-    summary: "[Ringkasan pengalaman belajar — isi dummy]",
-    body: "Konten dummy untuk patung kedua. Nantinya berisi pengalaman belajar dan pencapaian.",
-    dummy: true,
-  },
-  {
-    id: "ruins-statue-3",
-    title: "[Patung III — dummy]",
-    category: "Ancient Ruins · Tantangan",
-    summary: "[Ringkasan tantangan yang dilewati — isi dummy]",
-    body: "Konten dummy untuk patung ketiga. Nantinya berisi tantangan yang berhasil dilewati.",
-    dummy: true,
-  },
-  {
-    id: "ruins-inscription",
-    title: "[Prasasti — dummy]",
-    category: "Ancient Ruins · Prasasti",
-    summary: "Papan di area kaki patung berisi bahasa yang tidak dimengerti manusia.",
+    summary: "Papan di kaki patung berisi bahasa yang tidak dimengerti manusia.",
     body: "Gunakan penerjemah untuk mengungkap isi prasasti.",
     dummy: true,
     inscription: {
       glyphs: "0 3 7 2 11 5 1 9 4 12 6 10 8 3 0 11 5 7 2 13 9 1 6 4 12 8",
       translation:
-        "[Kisah perjalanan — dummy] Ini adalah terjemahan dummy dari prasasti. Nantinya bagian ini berisi kisah perjalanan pemilik portofolio: awal mula, pengalaman belajar, tantangan, dan pencapaian.",
+        "[Kisah perjalanan — dummy] Awal mula dan kisah perjalanan pemilik portofolio ditulis di sini nantinya.",
+    },
+  },
+  {
+    id: "ruins-statue-2",
+    title: "[Prasasti Patung II — dummy]",
+    category: "Ancient Ruins · Pembelajaran",
+    summary: "Papan di kaki patung berisi bahasa yang tidak dimengerti manusia.",
+    body: "Gunakan penerjemah untuk mengungkap isi prasasti.",
+    dummy: true,
+    inscription: {
+      glyphs: "3 9 1 12 5 0 7 11 2 6 13 4 10 8 3 1 14 6 9 0 5 12 2 7 11 4",
+      translation:
+        "[Pengalaman belajar — dummy] Pengalaman belajar dan pencapaian pemilik portofolio ditulis di sini nantinya.",
+    },
+  },
+  {
+    id: "ruins-statue-3",
+    title: "[Prasasti Patung III — dummy]",
+    category: "Ancient Ruins · Tantangan",
+    summary: "Papan di kaki patung berisi bahasa yang tidak dimengerti manusia.",
+    body: "Gunakan penerjemah untuk mengungkap isi prasasti.",
+    dummy: true,
+    inscription: {
+      glyphs: "12 2 9 0 5 14 8 1 6 13 3 10 4 11 7 2 0 9 5 12 1 8 6 3 14 10",
+      translation:
+        "[Tantangan — dummy] Tantangan yang berhasil dilewati dan hal yang dipelajari darinya ditulis di sini nantinya.",
     },
   },
   // ---------- Dream ----------
@@ -144,6 +162,14 @@ export const portfolioEntries: PortfolioEntry[] = [
     category: "Prehistoric · About Me",
     summary: "[Ringkasan latar belakang — isi dummy]",
     body: "Konten dummy pada tengkorak. Nantinya bagian ini berisi latar belakang dan hal-hal dasar tentang pemilik portofolio.",
+    dummy: true,
+  },
+  {
+    id: "prehistoric-ribcage",
+    title: "[Tentang Saya — tulang rusuk — dummy]",
+    category: "Prehistoric · About Me",
+    summary: "[Ringkasan nilai & prinsip — isi dummy]",
+    body: "Konten dummy pada tulang rusuk hewan purba. Nantinya bagian ini berisi nilai, prinsip, dan hal yang memotivasi pemilik portofolio.",
     dummy: true,
   },
 ];

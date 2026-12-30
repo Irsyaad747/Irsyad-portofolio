@@ -32,7 +32,7 @@ function PanelContent({ entry, onClose }: { entry: PortfolioEntry; onClose: () =
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" || e.key === "Backspace") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -41,18 +41,11 @@ function PanelContent({ entry, onClose }: { entry: PortfolioEntry; onClose: () =
   const glyphs = entry.inscription ? parseGlyphs(entry.inscription.glyphs) : [];
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-end justify-center p-3 sm:items-center sm:p-6">
-      <button
-        type="button"
-        aria-label="Tutup panel"
-        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
+    <aside className="pointer-events-none fixed inset-0 z-40">
       <section
         role="dialog"
-        aria-modal="true"
         aria-label={entry.title}
-        className="relative max-h-[80vh] w-full max-w-xl overflow-y-auto rounded-xl border border-amber-200/25 bg-[#14110e]/95 p-5 text-amber-50 shadow-2xl sm:p-6"
+        className="pointer-events-auto absolute bottom-0 right-0 flex max-h-[58vh] w-full flex-col overflow-y-auto rounded-t-2xl border-t border-amber-200/25 bg-[#14110e]/92 p-5 text-amber-50 shadow-2xl backdrop-blur-md sm:bottom-auto sm:top-0 sm:h-full sm:max-h-none sm:w-[380px] sm:max-w-[42vw] sm:rounded-none sm:border-l sm:border-t-0 sm:p-6"
       >
         <div className="mb-2 flex items-center justify-between gap-3">
           <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-0.5 text-[11px] uppercase tracking-widest text-amber-200/80">
@@ -61,7 +54,7 @@ function PanelContent({ entry, onClose }: { entry: PortfolioEntry; onClose: () =
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-white/15 px-3 py-1 text-sm text-white/80 hover:bg-white/10"
+            className="shrink-0 rounded-md border border-white/15 px-3 py-1 text-sm text-white/80 hover:bg-white/10"
           >
             Tutup ✕
           </button>
@@ -90,7 +83,9 @@ function PanelContent({ entry, onClose }: { entry: PortfolioEntry; onClose: () =
             )}
             {translated && (
               <div className="mt-4 rounded-lg border border-amber-300/25 bg-amber-100/5 p-4">
-                <p className="mb-1 text-xs uppercase tracking-widest text-amber-200/70">Terjemahan</p>
+                <p className="mb-1 text-xs uppercase tracking-widest text-amber-200/70">
+                  Terjemahan
+                </p>
                 <p className="leading-relaxed text-amber-50/90">{entry.inscription.translation}</p>
               </div>
             )}
@@ -104,8 +99,9 @@ function PanelContent({ entry, onClose }: { entry: PortfolioEntry; onClose: () =
             Konten placeholder (dummy) — akan diganti dengan isi asli.
           </p>
         )}
+        <p className="mt-2 text-[11px] text-white/35">Tekan Esc / Tutup untuk kembali.</p>
       </section>
-    </div>
+    </aside>
   );
 }
 

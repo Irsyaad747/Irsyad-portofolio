@@ -3,12 +3,14 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { ViewId } from "./views";
+import { cameraCtl } from "./cameraBus";
 
 export type InteractiveItem = { id: string; label: string; run: () => void };
 
 type Store = {
   view: ViewId;
   contentId: string | null;
+  contentClose: (() => void) | null;
   hover: string | null;
   transitioning: boolean;
   muted: boolean;
@@ -19,7 +21,7 @@ type Store = {
   interactives: Record<string, InteractiveItem>;
 
   setView: (view: ViewId) => void;
-  openContent: (id: string) => void;
+  openContent: (id: string, onClose?: () => void) => void;
   closeContent: () => void;
   setHover: (label: string | null) => void;
   setTransitioning: (v: boolean) => void;
@@ -33,9 +35,10 @@ type Store = {
 
 export const useStore = create<Store>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       view: "exterior",
       contentId: null,
+      contentClose: null,
       hover: null,
       transitioning: false,
       muted: false,
@@ -46,15 +49,21 @@ export const useStore = create<Store>()(
       interactives: {},
 
       setView: (view) => set({ view, hover: null }),
-      openContent: (contentId) =>
+      openContent: (contentId, onClose) =>
         set((s) => ({
           contentId,
+          contentClose: onClose ?? null,
           hover: null,
           discovered: s.discovered.includes(contentId)
             ? s.discovered
             : [...s.discovered, contentId],
         })),
-      closeContent: () => set({ contentId: null }),
+      closeContent: () => {
+        const hook = get().contentClose;
+        set({ contentId: null, contentClose: null });
+        hook?.();
+        cameraCtl.current?.release();
+      },
       setHover: (hover) => set({ hover }),
       setTransitioning: (transitioning) => set({ transitioning }),
       enterHall: () =>
@@ -77,6 +86,7 @@ export const useStore = create<Store>()(
         set({
           view: "exterior",
           contentId: null,
+          contentClose: null,
           hover: null,
           hasEntered: false,
           visited: [],

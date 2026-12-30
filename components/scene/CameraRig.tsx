@@ -8,18 +8,36 @@ import gsap from "gsap";
 import { useStore } from "@/lib/store";
 import { VIEW_CAMERA } from "@/lib/views";
 import { cameraRef } from "@/lib/cameraRef";
+import { cameraCtl, type CamStep, type CameraController } from "@/lib/cameraBus";
 
 const SENS = 0.0042;
 const MAX_PITCH = 1.25;
+type Cam = import("three").PerspectiveCamera;
+type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; fov: number };
 
-/** Stationary first-person camera: drag mouse / touch to look around 360°. */
+function applyPose(cam: Cam, p: Pose) {
+  cam.position.set(p.x, p.y, p.z);
+  cam.rotation.order = "YXZ";
+  cam.rotation.set(p.pitch, p.yaw, 0);
+  if (Math.abs(cam.fov - p.fov) > 0.01) {
+    cam.fov = p.fov;
+    cam.updateProjectionMatrix();
+  }
+}
+
+/** Stationary first-person camera: drag to look around; scripted moves lock it. */
 export function CameraRig() {
   const { camera, gl } = useThree();
   const view = useStore((s) => s.view);
-  const look = useRef({ yaw: 0, pitch: 0 });
+  const pose = useRef<Pose>({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 55 });
+  const locked = useRef(false);
+  const focused = useRef(false);
+  const steps = useRef<CamStep[]>([]);
+  const tl = useRef<gsap.core.Timeline | null>(null);
+  const viewRef = useRef(view);
 
   useEffect(() => {
-    const cam = camera as import("three").PerspectiveCamera;
+    const cam = camera as Cam;
     cameraRef.current = cam;
     cam.rotation.order = "YXZ";
     return () => {
@@ -27,38 +45,107 @@ export function CameraRig() {
     };
   }, [camera]);
 
-  // Snap the camera to the pose of the active view.
+  // Snap the camera to the pose of the active view and clear any scripted move.
   useEffect(() => {
-    const cam = camera as import("three").PerspectiveCamera;
-    const pose = VIEW_CAMERA[view];
-    gsap.killTweensOf(cam.position);
-    cam.position.set(...pose.position);
-    cam.fov = pose.fov;
-    cam.updateProjectionMatrix();
-    look.current.yaw = pose.yaw;
-    look.current.pitch = pose.pitch;
-    cam.rotation.order = "YXZ";
-    cam.rotation.set(pose.pitch, pose.yaw, 0);
+    const cam = camera as Cam;
+    viewRef.current = view;
+    tl.current?.kill();
+    tl.current = null;
+    locked.current = false;
+    focused.current = false;
+    steps.current = [];
+    const vp = VIEW_CAMERA[view];
+    pose.current = {
+      x: vp.position[0],
+      y: vp.position[1],
+      z: vp.position[2],
+      yaw: vp.yaw,
+      pitch: vp.pitch,
+      fov: vp.fov,
+    };
+    applyPose(cam, pose.current);
     useStore.getState().setHover(null);
   }, [view, camera]);
 
-  // Drag / touch look-around on the canvas.
+  // Register the scripted camera controller (focus / release / lock).
+  useEffect(() => {
+    const cam = camera as Cam;
+    const kill = () => {
+      tl.current?.kill();
+      tl.current = null;
+    };
+    const run = (list: CamStep[], duration: number | undefined, onComplete?: () => void) => {
+      kill();
+      const t = gsap.timeline({ onComplete });
+      list.forEach((s) => {
+        const p = pose.current;
+        t.to(p, {
+          x: s.position[0],
+          y: s.position[1],
+          z: s.position[2],
+          yaw: s.yaw,
+          pitch: s.pitch,
+          fov: s.fov ?? p.fov,
+          duration: s.duration ?? duration ?? 0.9,
+          ease: "power2.inOut",
+          onUpdate: () => applyPose(cam, pose.current),
+        });
+      });
+      tl.current = t;
+    };
+    const ctl: CameraController = {
+      focus(list, opts) {
+        locked.current = opts?.lock ?? true;
+        focused.current = true;
+        steps.current = list;
+        run(list, opts?.duration, opts?.onComplete);
+      },
+      release(opts) {
+        if (!focused.current) {
+          locked.current = false;
+          return;
+        }
+        const vp = VIEW_CAMERA[viewRef.current];
+        const base: CamStep = {
+          position: vp.position,
+          yaw: vp.yaw,
+          pitch: vp.pitch,
+          fov: vp.fov,
+          duration: opts?.duration ?? 0.6,
+        };
+        const back = [...steps.current.slice(0, -1)]
+          .reverse()
+          .map((s) => ({ ...s, duration: 0.3 }));
+        run([...back, base], undefined, () => {
+          locked.current = false;
+          focused.current = false;
+          steps.current = [];
+        });
+      },
+      lock(v) {
+        locked.current = v;
+        if (v) kill();
+      },
+    };
+    cameraCtl.current = ctl;
+    return () => {
+      kill();
+      if (cameraCtl.current === ctl) cameraCtl.current = null;
+    };
+  }, [camera]);
+
+  // Drag / touch look-around on the canvas (ignored while locked or transitioning).
   useEffect(() => {
     const el = gl.domElement;
     let active: number | null = null;
     let lastX = 0;
     let lastY = 0;
-
-    const apply = () => {
-      const cam = camera as import("three").PerspectiveCamera;
-      cam.rotation.order = "YXZ";
-      cam.rotation.set(look.current.pitch, look.current.yaw, 0);
-    };
+    const apply = () => applyPose(camera as Cam, pose.current);
 
     const down = (e: PointerEvent) => {
-      if (useStore.getState().transitioning) return;
-      const cam = cameraRef.current;
-      if (cam) gsap.killTweensOf(cam.position);
+      if (locked.current || useStore.getState().transitioning) return;
+      tl.current?.kill();
+      tl.current = null;
       active = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -75,8 +162,8 @@ export function CameraRig() {
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      look.current.yaw += dx * SENS;
-      look.current.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, look.current.pitch + dy * SENS));
+      pose.current.yaw += dx * SENS;
+      pose.current.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pose.current.pitch + dy * SENS));
       apply();
     };
     const up = (e: PointerEvent) => {

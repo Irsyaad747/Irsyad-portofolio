@@ -1,6 +1,6 @@
 import type { ViewId } from "./views";
 
-export type TransitionKind = "enter" | "return";
+export type TransitionKind = "enter" | "return" | "suck" | "spiral" | "light";
 type Handler = (target: ViewId, kind: TransitionKind) => void;
 
 let handler: Handler | null = null;

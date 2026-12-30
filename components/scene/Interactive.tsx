@@ -3,12 +3,16 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useStore } from "@/lib/store";
+import { cameraCtl, type CamStep } from "@/lib/cameraBus";
 
 type Props = {
   id: string;
   label: string;
   contentId?: string;
+  /** Scripted camera move(s) played when activated; reversed when the dialog closes. */
+  focus?: CamStep | CamStep[];
   onActivate?: () => void;
+  onClose?: () => void;
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: number | [number, number, number];
@@ -16,15 +20,28 @@ type Props = {
 };
 
 /** Wraps 3D props so they can be clicked/tapped (or triggered from the accessible object list). */
-export function Interactive({ id, label, contentId, onActivate, children, ...group }: Props) {
+export function Interactive({
+  id,
+  label,
+  contentId,
+  focus,
+  onActivate,
+  onClose,
+  children,
+  ...group
+}: Props) {
   const register = useStore((s) => s.register);
   const unregister = useStore((s) => s.unregister);
   const setHover = useStore((s) => s.setHover);
   const down = useRef<{ x: number; y: number } | null>(null);
 
   const activate = () => {
-    if (useStore.getState().transitioning) return;
-    if (contentId) useStore.getState().openContent(contentId);
+    const st = useStore.getState();
+    if (st.transitioning || st.contentId) return;
+    if (focus) {
+      cameraCtl.current?.focus(Array.isArray(focus) ? focus : [focus]);
+    }
+    if (contentId) st.openContent(contentId, onClose);
     else onActivate?.();
   };
 

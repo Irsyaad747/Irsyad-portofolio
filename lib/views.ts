@@ -4,17 +4,17 @@ export type ViewId = "exterior" | "hall" | WorldId;
 export const WORLD_IDS: WorldId[] = ["medieval", "cyber", "ruins", "dream", "prehistoric"];
 
 export const WORLD_INFO: Record<WorldId, { name: string; board: string; ambience: string }> = {
-  medieval: { name: "Medieval", board: "MEDI_V_L", ambience: "medieval" },
-  cyber: { name: "Cyber", board: "CY_ER", ambience: "cyber" },
-  ruins: { name: "Ancient Ruins", board: "ANCI_NT RU_NS", ambience: "ruins" },
-  dream: { name: "Dream", board: "DREA_ WOR_D", ambience: "dream" },
-  prehistoric: { name: "Prehistoric", board: "PRE_ISTOR_C", ambience: "prehistoric" },
+  medieval: { name: "Medieval", board: "MEDIEVAL", ambience: "medieval" },
+  cyber: { name: "Cyber", board: "CYBER", ambience: "cyber" },
+  ruins: { name: "Ancient Ruins", board: "ANCIENT RUINS", ambience: "ruins" },
+  dream: { name: "Dream", board: "DREAM WORLD", ambience: "dream" },
+  prehistoric: { name: "Prehistoric", board: "PREHISTORIC", ambience: "prehistoric" },
 };
 
 /**
  * Curtain placement in the Grand Hall. Angle 0 = straight ahead (-Z), positive = clockwise.
  */
-export const HALL_CURTAIN_RADIUS = 5.6;
+export const HALL_CURTAIN_RADIUS = 8.2;
 export const HALL_CURTAIN_ANGLE: Record<WorldId, number> = {
   medieval: 0,
   cyber: 72,
@@ -37,14 +37,17 @@ export type CameraPose = {
 
 /** Stationary first-person camera poses. */
 export const VIEW_CAMERA: Record<ViewId, CameraPose> = {
-  exterior: { position: [0, 1.35, 11.5], yaw: 0, pitch: 0.17, fov: 55 },
-  hall: { position: [0, 1.65, 0], yaw: 0, pitch: 0.02, fov: 65 },
-  medieval: { position: [0, 1.6, 2.7], yaw: 0, pitch: 0, fov: 62 },
-  cyber: { position: [0, 1.65, 3.6], yaw: 0, pitch: 0.06, fov: 65 },
-  ruins: { position: [0, 1.65, 5.2], yaw: 0, pitch: 0, fov: 62 },
+  exterior: { position: [0, 1.4, 12.6], yaw: 0, pitch: 0.15, fov: 58 },
+  hall: { position: [0, 1.65, 0], yaw: 0, pitch: 0.03, fov: 68 },
+  medieval: { position: [0, 1.55, 2.25], yaw: -0.12, pitch: 0, fov: 76 },
+  cyber: { position: [0, 1.65, 2.6], yaw: 0, pitch: -0.1, fov: 72 },
+  ruins: { position: [0, 1.65, 5.0], yaw: 0, pitch: 0, fov: 64 },
   dream: { position: [0, 1.65, 4.2], yaw: 0, pitch: 0.02, fov: 62 },
-  prehistoric: { position: [0, 1.6, 2.4], yaw: 0, pitch: 0, fov: 68 },
+  prehistoric: { position: [0, 1.65, 3.4], yaw: 0, pitch: 0, fov: 72 },
 };
+
+/** Base position of the Greek portal in the Ancient Ruins temple. */
+export const RUINS_PORTAL_POS: [number, number, number] = [3.5, 0, -7.3];
 
 export function isWorld(v: ViewId): v is WorldId {
   return (WORLD_IDS as string[]).includes(v);

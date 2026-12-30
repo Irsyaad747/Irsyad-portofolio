@@ -1040,8 +1040,191 @@ the purpose.
 
 ## Implementation milestones delivered so far
 
--   Milestones 0–5 initial build: app shell, stationary camera and
+-   Milestones 0-5 initial build: app shell, stationary camera and
     interaction system, circus exterior, Grand Hall, five worlds with
     their interactions and return objects, shared transition controller,
     persistence, loading overlay, WebGL fallback, accessible object list,
     and procedural dummy ambience.
+
+------------------------------------------------------------------------
+
+# 18. Decisions Log - v1.2 (owner-confirmed)
+
+## Layout and art revision
+
+-   **Circus exterior:** the blue-white gold-trimmed tent remains the
+    central focus, now surrounded by an abandoned night-market/carnival
+    fairground: a broken static ferris wheel (bianglala), a broken static
+    carousel, damaged stalls/tents, dead string lights, an old billboard,
+    carts, and broken fences. The rides are broken and completely static
+    (no motion even when reduced motion is off).
+-   **Grand Hall:** the hall is enlarged into a wider circular room. A
+    corridor behind the visitor leads back outside to the abandoned
+    fairground; its end is clickable and returns to the exterior. The
+    nameboards are physically damaged and themed per world, but the world
+    name text stays intact and readable. Curtains are closed by default;
+    clicking a curtain opens it, then plays a hypnotic spinning-suck
+    transition (spinning spiral overlay + camera pulled toward the
+    curtain) before entering the world.
+-   **Medieval:** the room is smaller and inn-like. A return door sits on
+    the wall behind the visitor on arrival. The weapon table gains a
+    knife, an axe, and potions. The armor wardrobe moves next to the
+    weapon table and faces the bed. The window shows a distant, high
+    vantage where the castle, curtain wall, and grass are about 75%
+    visible. The bed remains static and non-interactive.
+-   **Cyber:** the area is larger. The visitor stands at the centre of a
+    scramble intersection with straight and diagonal zebra crossings, as
+    in the owner's reference photo. Billboards are attached directly to
+    building facades at matching positions. The drone remains
+    interactive. A patterned manhole sits at the centre of the
+    intersection and returns to the Grand Hall.
+-   **Ancient Ruins:** the scene is inside a Greek temple. Some statues
+    are damaged (missing head, broken arms, cracks). Every statue has its
+    own glyph plaque with its own dummy translation (journey, learning,
+    challenge) instead of one separate plaque.
+-   **Dream:** only a flat green meadow remains (rocks and grass tufts
+    removed). The bookshelf and door are placed far apart, and the door
+    is white.
+-   **Prehistoric:** the cave is a tunnel shape. Paintings hang on the
+    side walls. The exit is a glowing corridor at the tunnel end instead
+    of a hole in the floor. Bone decorations (ribcage, animal skull and
+    loose bones) are added. The skull and painting remain interactive
+    "About Me" objects.
+
+## Implementation notes
+
+-   Prior v1.1 decisions remain in force unless superseded above.
+-   v1.2 uses the same procedural Three.js approach and content/data
+    separation so real `.glb` assets and real portfolio copy can replace
+    placeholders later.
+
+------------------------------------------------------------------------
+
+# 19. Decisions Log - v1.3 (owner-approved plan)
+
+## Exterior and Grand Hall
+
+-   **Exterior entrance:** the circus entrance curtain is closed by
+    default. Clicking it slides the drapes open and plays a forward
+    camera "walkthrough zoom" toward the doorway before fading into the
+    Grand Hall.
+-   **Curtain selection locks the camera:** picking a world curtain (by
+    clicking it or via the accessible object list) immediately locks the
+    camera onto that curtain and starts its opening + spiral "suck"
+    animation. The camera is always pulled toward the chosen curtain.
+-   **Grand Hall palette and patterns:** walls, upper wall, balcony tiers,
+    ceiling, railing, archway and corridor follow the exterior
+    blue/cream/gold palette with damask wall, gold-star ceiling and
+    pattern overlays. The floor keeps its wood colour and only gains a
+    pattern inlay (compass star + rings), with no recolouring.
+-   **Grand Hall seats:** red, slightly crumpled spectator seats sit on
+    the three balcony tiers around the ring, skipping the corridor gap.
+
+## World revisions
+
+-   **Medieval:** the roof and front wall are raised so the roof beams no
+    longer merge with the window. Every interactive property (armor, and
+    weapons after clicking the table) moves the camera toward it and
+    shows its existing content in a side dialog beside the property.
+-   **Cyber:** two additional dummy ad panels are added (new dummy data
+    entries); four spaced decorative drones float around the avenue; a
+    non-interactive advertising airship/blimp hangs above the street; and
+    several static vehicles sit on the approach roads. Zebra crossings are
+    rebuilt as four stripes per road approach; the intersection centre is
+    empty of crossing lines, keeping only the manhole.
+-   **Ancient Ruins:** the altar is centred with three damaged statues
+    arranged in a ritual ring around it, plaques still facing the arriving
+    visitor. Clicking a statue moves the camera forward then down toward
+    its inscription (approach then crouch); Back/Esc/Tutup stands up,
+    reverses the move and returns the camera. The portal is inactive by
+    default and is activated from a console button ("Aktifkan portal"):
+    brief electric current, particles forming the portal, then the portal
+    powers up. Entering the powered portal returns to the Grand Hall with
+    a spiral overlay and locked camera.
+-   **Dream:** the bookshelf is packed with many dummy books of varied
+    size and colour. Interactive books pull out and flip their cover and
+    pages when opened, with the dummy dialog beside them and reset on
+    close.
+-   **Prehistoric:** the exit is now a glowing cave mouth behind the
+    visitor, elliptical to fit the tunnel opening. The old exit location
+    is closed with rough rocks. The tunnel walls use an uneven random rock
+    texture and slight displacement instead of brick-like stone. Cave
+    paintings are transparent pigment textures applied directly to the
+    rock wall with no canvas, plane frame or border. Clicking a painting
+    advances the camera to face it with dummy text in the side dialog;
+    the skull and ribcage turn the camera toward them. Exiting moves the
+    camera forward while the screen brightens to white as if seeing
+    daylight again, then returns to the Grand Hall.
+
+## Implementation notes
+
+-   **Shared camera director:** a camera controller in `CameraRig`
+    supports scripted multi-step focus moves, lock-drag, and reverse
+    restore to the active view's base pose. `Interactive` accepts `focus`
+    step(s); `InfoPanel` becomes a right-side desktop dialog / bottom
+    sheet on mobile with no full dark backdrop, preserving the glyph
+    translator.
+-   **Content add-ons:** dummy entries were added for the two Cyber
+    panels and the interactive Prehistoric ribcage. Prior v1.2 and v1.1
+    decisions remain in force unless superseded above.
+
+------------------------------------------------------------------------
+
+# 20. Decisions Log - v1.4 (owner revision)
+
+## Grand Hall
+
+-   **Plain lower wall:** the lower wall ring (0-4 m) keeps only a plain
+    weathered blue plaster finish with thin gold cornice/skirting trim.
+    The damask pattern stays on the upper wall above the balcony and on
+    the corridor.
+-   **Conical tent roof:** the flat patterned ceiling and horizontal
+    beams are replaced by a blue/ivory wedge-patterned circus-tent cone
+    rising from the upper wall ring to a peak (with gold seams, star
+    motifs and radial gold ribs). The central chandelier hangs from the
+    peak on a longer chain.
+-   **Cinema seats:** the balcony tiers hold dense rows of red,
+    cinema-style upholstered seats (tall backs, headrests, armrests,
+    pedestals, slight wear/tilt variation), rendered with instanced
+    meshes around the ring and skipping the corridor gap behind the
+    visitor.
+-   **Nameboards:** each world nameboard now hangs directly beneath the
+    gold curtain rod / valance, fitting between the curtain posts, and
+    remains non-interactive (clicks pass through to the curtain behind).
+
+## Exit camera lock
+
+-   **All exits lock the camera onto the exit object and push toward
+    it before the fade/cut:** Medieval turns to the old wooden door and
+    moves to it; Cyber tilts down to the patterned manhole and lowers
+    toward it; Dream turns right to the white door and moves toward it;
+    Grand Hall's corridor exit ("Keluar ke pasar malam terbengkalai",
+    also used by "Putar ulang pembukaan") turns 180° to the corridor
+    gate and moves down the corridor. Ancient Ruins (powered portal,
+    spiral) and Prehistoric (glowing cave mouth, light) keep their
+    existing locked-camera moves. Drag-look stays disabled during all
+    transitions.
+
+## World revisions
+
+-   **Ancient Ruins cracks and ceiling:** branching crack decals now
+    appear on the temple floor, the raised ceiling, the side walls and
+    the portal (pillars + lintel). The ceiling is raised from 6.4 m to
+    8.4 m and columns, entablature, beams and the central lamp are
+    scaled up accordingly.
+-   **Dream clouds and sky:** a soft vertical gradient sky dome replaces
+    the flat background, and nine groups of soft white cloud puffs float
+    slowly in the sky (decorative, non-interactive). Fog colour matches
+    the horizon.
+
+## Implementation notes
+
+-   **New textures:** `hallPlainWallTex` (plain blue lower wall with gold
+    trim), `tentRoofTex` (circular tent roof wedges/seams/stars),
+    `crackTex` (transparent branching crack decal) and `dreamSkyTex`
+    (sky gradient) in `lib/textures.ts`.
+-   **Exit lock table:** the per-view return camera steps live in the
+    `return` branch of the shared transition controller in
+    `components/Experience.tsx`; the return timeline fades to black
+    after the exit move has settled and cuts at the midpoint.
+-   Prior v1.1-v1.3 decisions remain in force unless superseded above.
