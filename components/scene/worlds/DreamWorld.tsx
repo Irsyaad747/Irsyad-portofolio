@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import gsap from "gsap";
 import { dreamSkyTex, woodTex, withRepeat } from "@/lib/textures";
 import { startTransition } from "@/lib/transitionBus";
 import { lookPose } from "@/lib/cameraBus";
 import { useStore } from "@/lib/store";
 import { Interactive } from "../Interactive";
+import { Gltf, ModelBoundary } from "../Gltf";
 
 // bookshelf far to the left, white door far to the right — deliberately separated
 const SHELF_POS: [number, number, number] = [-3.6, 0, -1.8];
@@ -77,13 +79,122 @@ function packBooks(): PackedBook[] {
   return out;
 }
 
+function animateBook(
+  body: THREE.Object3D | null,
+  cover: THREE.Object3D | null,
+  pages: (THREE.Object3D | null)[],
+  active: boolean,
+) {
+  const tl = gsap.timeline();
+  if (body) {
+    tl.to(body.position, { z: active ? 0.42 : 0, duration: 0.55, ease: "power2.out" }, 0);
+    tl.to(body.rotation, { x: active ? -0.12 : 0, duration: 0.55, ease: "power2.out" }, 0);
+  }
+  if (cover) {
+    tl.to(
+      cover.rotation,
+      { y: active ? -1.95 : 0, duration: active ? 0.75 : 0.45, ease: "power2.inOut" },
+      0,
+    );
+  }
+  pages.forEach((p, i) => {
+    if (p) {
+      tl.to(
+        p.rotation,
+        { y: active ? -0.85 - i * 0.55 : 0, duration: active ? 0.55 : 0.35, ease: "power2.inOut" },
+        0.12 + i * 0.12,
+      );
+    }
+  });
+  return () => {
+    tl.kill();
+  };
+}
+
+function ProceduralBook({ book, active }: { book: (typeof BOOKS)[number]; active: boolean }) {
+  const body = useRef<THREE.Group>(null);
+  const cover = useRef<THREE.Group>(null);
+  const pages = useRef<(THREE.Group | null)[]>([]);
+  useEffect(() => animateBook(body.current, cover.current, pages.current, active), [active]);
+  return (
+    <group ref={body}>
+      {/* back cover + spine */}
+      <mesh position={[0, 0, -0.035]}>
+        <boxGeometry args={[0.35, 0.5, 0.03]} />
+        <meshStandardMaterial color={book.color} roughness={0.85} />
+      </mesh>
+      <mesh position={[-0.155, 0, 0.01]}>
+        <boxGeometry args={[0.035, 0.5, 0.1]} />
+        <meshStandardMaterial color={book.color} roughness={0.85} />
+      </mesh>
+      {/* page block */}
+      <mesh position={[0.012, 0, 0.005]}>
+        <boxGeometry args={[0.3, 0.45, 0.055]} />
+        <meshStandardMaterial color="#efe6d0" roughness={0.9} />
+      </mesh>
+      {/* front cover on a left-edge hinge */}
+      <group ref={cover} position={[-0.155, 0, 0.05]}>
+        <mesh position={[0.16, 0, 0]}>
+          <boxGeometry args={[0.33, 0.49, 0.025]} />
+          <meshStandardMaterial color={book.color} roughness={0.8} />
+        </mesh>
+        <mesh position={[0.16, 0.06, 0.017]}>
+          <boxGeometry args={[0.18, 0.075, 0.01]} />
+          <meshStandardMaterial color="#e6d8a8" roughness={0.75} />
+        </mesh>
+      </group>
+      {/* flipping pages */}
+      {[0, 1, 2].map((i) => (
+        <group
+          key={i}
+          ref={(el) => {
+            pages.current[i] = el;
+          }}
+          position={[-0.155, 0, 0.025 + i * 0.006]}
+        >
+          <mesh position={[0.145, 0, 0]}>
+            <boxGeometry args={[0.29, 0.44, 0.008]} />
+            <meshStandardMaterial color="#e8dfc8" roughness={0.95} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function GlbBook({ book, active }: { book: (typeof BOOKS)[number]; active: boolean }) {
+  const { scene } = useGLTF("/models/dream/book.glb");
+  const root = useMemo(() => {
+    const clone = scene.clone(true);
+    let coverMat: THREE.MeshStandardMaterial | undefined;
+    clone.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = mesh.receiveShadow = true;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      if (mat?.name === "book-cover") {
+        if (!coverMat) coverMat = mat.clone();
+        coverMat.color.set(book.color);
+        mesh.material = coverMat;
+      }
+    });
+    return clone;
+  }, [scene, book.color]);
+
+  useEffect(() => {
+    const body = root.getObjectByName("body") ?? root;
+    const cover = root.getObjectByName("cover") ?? null;
+    const pages = [0, 1, 2].map((i) => root.getObjectByName(`page${i}`) ?? null);
+    return animateBook(body, cover, pages, active);
+  }, [root, active]);
+
+  return <primitive object={root} />;
+}
+
 /** Interactive book that pulls out and flips its cover/pages when opened. */
 function FlipBook({ book }: { book: (typeof BOOKS)[number] }) {
   const id = `dream-book-${book.index}`;
   const active = useStore((s) => s.contentId === id);
-  const body = useRef<THREE.Group>(null);
-  const cover = useRef<THREE.Group>(null);
-  const pages = useRef<(THREE.Group | null)[]>([]);
 
   const focus = useMemo(() => {
     const wp = bookWorld([book.x, book.y, 0.2]);
@@ -95,45 +206,7 @@ function FlipBook({ book }: { book: (typeof BOOKS)[number] }) {
     };
   }, [book.x, book.y]);
 
-  useEffect(() => {
-    const tl = gsap.timeline();
-    if (body.current) {
-      tl.to(
-        body.current.position,
-        { z: active ? 0.42 : 0, duration: 0.55, ease: "power2.out" },
-        0,
-      );
-      tl.to(
-        body.current.rotation,
-        { x: active ? -0.12 : 0, duration: 0.55, ease: "power2.out" },
-        0,
-      );
-    }
-    if (cover.current) {
-      tl.to(
-        cover.current.rotation,
-        { y: active ? -1.95 : 0, duration: active ? 0.75 : 0.45, ease: "power2.inOut" },
-        0,
-      );
-    }
-    pages.current.forEach((p, i) => {
-      if (p) {
-        tl.to(
-          p.rotation,
-          {
-            y: active ? -0.85 - i * 0.55 : 0,
-            duration: active ? 0.55 : 0.35,
-            ease: "power2.inOut",
-          },
-          0.12 + i * 0.12,
-        );
-      }
-    });
-    return () => {
-      tl.kill();
-    };
-  }, [active]);
-
+  const fallback = <ProceduralBook book={book} active={active} />;
   return (
     <Interactive
       id={id}
@@ -142,48 +215,11 @@ function FlipBook({ book }: { book: (typeof BOOKS)[number] }) {
       focus={focus}
       position={[book.x, book.y, 0.2]}
     >
-      <group ref={body}>
-        {/* back cover + spine */}
-        <mesh position={[0, 0, -0.035]}>
-          <boxGeometry args={[0.35, 0.5, 0.03]} />
-          <meshStandardMaterial color={book.color} roughness={0.85} />
-        </mesh>
-        <mesh position={[-0.155, 0, 0.01]}>
-          <boxGeometry args={[0.035, 0.5, 0.1]} />
-          <meshStandardMaterial color={book.color} roughness={0.85} />
-        </mesh>
-        {/* page block */}
-        <mesh position={[0.012, 0, 0.005]}>
-          <boxGeometry args={[0.3, 0.45, 0.055]} />
-          <meshStandardMaterial color="#efe6d0" roughness={0.9} />
-        </mesh>
-        {/* front cover on a left-edge hinge */}
-        <group ref={cover} position={[-0.155, 0, 0.05]}>
-          <mesh position={[0.16, 0, 0]}>
-            <boxGeometry args={[0.33, 0.49, 0.025]} />
-            <meshStandardMaterial color={book.color} roughness={0.8} />
-          </mesh>
-          <mesh position={[0.16, 0.06, 0.017]}>
-            <boxGeometry args={[0.18, 0.075, 0.01]} />
-            <meshStandardMaterial color="#e6d8a8" roughness={0.75} />
-          </mesh>
-        </group>
-        {/* flipping pages */}
-        {[0, 1, 2].map((i) => (
-          <group
-            key={i}
-            ref={(el) => {
-              pages.current[i] = el;
-            }}
-            position={[-0.155, 0, 0.025 + i * 0.006]}
-          >
-            <mesh position={[0.145, 0, 0]}>
-              <boxGeometry args={[0.29, 0.44, 0.008]} />
-              <meshStandardMaterial color="#e8dfc8" roughness={0.95} />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      <ModelBoundary fallback={fallback}>
+        <Suspense fallback={fallback}>
+          <GlbBook book={book} active={active} />
+        </Suspense>
+      </ModelBoundary>
     </Interactive>
   );
 }
@@ -224,19 +260,27 @@ function Clouds() {
   });
   return (
     <group ref={g}>
-      {CLOUDS.map(([, y, z], ci) => (
+      {CLOUDS.map(([, y, z, sc], ci) => (
         <group key={ci} position={[CLOUDS[ci][0], y, z]}>
-          {puffs[ci].map((p, i) => (
-            <mesh key={i} position={[p.x, p.y, p.z]} scale={[p.s, p.s * 0.5, p.s * 0.78]}>
-              <sphereGeometry args={[1, 14, 10]} />
-              <meshStandardMaterial
-                color="#f8fbfd"
-                emissive="#b9cfe2"
-                emissiveIntensity={0.28}
-                roughness={1}
-              />
-            </mesh>
-          ))}
+          <Gltf
+            url="/models/dream/cloud.glb"
+            scale={sc}
+            fallback={
+              <>
+                {puffs[ci].map((p, i) => (
+                  <mesh key={i} position={[p.x, p.y, p.z]} scale={[p.s, p.s * 0.5, p.s * 0.78]}>
+                    <sphereGeometry args={[1, 14, 10]} />
+                    <meshStandardMaterial
+                      color="#f8fbfd"
+                      emissive="#b9cfe2"
+                      emissiveIntensity={0.28}
+                      roughness={1}
+                    />
+                  </mesh>
+                ))}
+              </>
+            }
+          />
         </group>
       ))}
     </group>
@@ -272,41 +316,48 @@ export function DreamWorld() {
 
       {/* bookshelf */}
       <group position={SHELF_POS} rotation={SHELF_ROT}>
-        <mesh position={[0, 0.22, 0]}>
-          <boxGeometry args={[3.0, 0.14, 0.58]} />
-          <meshStandardMaterial map={wood} roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 2.3, 0]}>
-          <boxGeometry args={[3.0, 0.16, 0.62]} />
-          <meshStandardMaterial map={wood} roughness={0.9} />
-        </mesh>
-        {([-1.36, 1.36] as const).map((x) => (
-          <mesh key={x} position={[x, 1.25, 0]}>
-            <boxGeometry args={[0.14, 2.1, 0.55]} />
-            <meshStandardMaterial map={wood} roughness={0.9} />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.25, -0.26]}>
-          <boxGeometry args={[2.7, 2.0, 0.05]} />
-          <meshStandardMaterial map={wood} roughness={0.95} />
-        </mesh>
-        {[0.45, 1.15, 1.8].map((y) => (
-          <mesh key={y} position={[0, y, 0]}>
-            <boxGeometry args={[2.66, 0.08, 0.5]} />
-            <meshStandardMaterial map={wood} roughness={0.9} />
-          </mesh>
-        ))}
-        {/* packed dummy books filling every shelf */}
-        {packed.map((p, i) => (
-          <mesh
-            key={i}
-            position={[p.x, p.y, -0.04]}
-            rotation={[0, 0, p.lean]}
-          >
-            <boxGeometry args={[p.w, p.h, p.d]} />
-            <meshStandardMaterial color={p.c} roughness={0.9} />
-          </mesh>
-        ))}
+        <Gltf
+          url="/models/dream/bookshelf.glb"
+          fallback={
+            <>
+              <mesh position={[0, 0.22, 0]}>
+                <boxGeometry args={[3.0, 0.14, 0.58]} />
+                <meshStandardMaterial map={wood} roughness={0.9} />
+              </mesh>
+              <mesh position={[0, 2.3, 0]}>
+                <boxGeometry args={[3.0, 0.16, 0.62]} />
+                <meshStandardMaterial map={wood} roughness={0.9} />
+              </mesh>
+              {([-1.36, 1.36] as const).map((x) => (
+                <mesh key={x} position={[x, 1.25, 0]}>
+                  <boxGeometry args={[0.14, 2.1, 0.55]} />
+                  <meshStandardMaterial map={wood} roughness={0.9} />
+                </mesh>
+              ))}
+              <mesh position={[0, 1.25, -0.26]}>
+                <boxGeometry args={[2.7, 2.0, 0.05]} />
+                <meshStandardMaterial map={wood} roughness={0.95} />
+              </mesh>
+              {[0.45, 1.15, 1.8].map((y) => (
+                <mesh key={y} position={[0, y, 0]}>
+                  <boxGeometry args={[2.66, 0.08, 0.5]} />
+                  <meshStandardMaterial map={wood} roughness={0.9} />
+                </mesh>
+              ))}
+              {/* packed dummy books filling every shelf */}
+              {packed.map((p, i) => (
+                <mesh
+                  key={i}
+                  position={[p.x, p.y, -0.04]}
+                  rotation={[0, 0, p.lean]}
+                >
+                  <boxGeometry args={[p.w, p.h, p.d]} />
+                  <meshStandardMaterial color={p.c} roughness={0.9} />
+                </mesh>
+              ))}
+            </>
+          }
+        />
 
         {/* interactive flip books */}
         {BOOKS.map((b) => (
@@ -322,35 +373,42 @@ export function DreamWorld() {
         rotation={DOOR_ROT}
         onActivate={() => startTransition("hall", "return")}
       >
-        <mesh position={[0, 1.45, 0]}>
-          <boxGeometry args={[1.5, 2.9, 0.18]} />
-          <meshStandardMaterial color="#f2f0e9" roughness={0.65} />
-        </mesh>
-        {/* recessed panels */}
-        {([[-0.33, 1.88], [0.33, 1.88], [-0.33, 1.0], [0.33, 1.0]] as const).map(([x, y], i) => (
-          <mesh key={i} position={[x, y, 0.1]}>
-            <boxGeometry args={[0.52, 0.66, 0.03]} />
-            <meshStandardMaterial color="#e2dfd5" roughness={0.8} />
-          </mesh>
-        ))}
-        {([-0.77, 0.77] as const).map((x) => (
-          <mesh key={x} position={[x, 1.45, 0]}>
-            <boxGeometry args={[0.14, 3.1, 0.26]} />
-            <meshStandardMaterial color="#dcd8cc" roughness={0.7} />
-          </mesh>
-        ))}
-        <mesh position={[0, 2.98, 0]}>
-          <boxGeometry args={[1.72, 0.18, 0.26]} />
-          <meshStandardMaterial color="#dcd8cc" roughness={0.7} />
-        </mesh>
-        <mesh position={[0.42, 1.4, 0.11]}>
-          <sphereGeometry args={[0.06, 10, 10]} />
-          <meshStandardMaterial color="#c9b46e" metalness={0.7} roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 0.03, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[1.1, 0.1]} />
-          <meshStandardMaterial color="#fff3d8" emissive="#fff3d8" emissiveIntensity={0.9} />
-        </mesh>
+        <Gltf
+          url="/models/dream/door.glb"
+          fallback={
+            <>
+              <mesh position={[0, 1.45, 0]}>
+                <boxGeometry args={[1.5, 2.9, 0.18]} />
+                <meshStandardMaterial color="#f2f0e9" roughness={0.65} />
+              </mesh>
+              {/* recessed panels */}
+              {([[-0.33, 1.88], [0.33, 1.88], [-0.33, 1.0], [0.33, 1.0]] as const).map(([x, y], i) => (
+                <mesh key={i} position={[x, y, 0.1]}>
+                  <boxGeometry args={[0.52, 0.66, 0.03]} />
+                  <meshStandardMaterial color="#e2dfd5" roughness={0.8} />
+                </mesh>
+              ))}
+              {([-0.77, 0.77] as const).map((x) => (
+                <mesh key={x} position={[x, 1.45, 0]}>
+                  <boxGeometry args={[0.14, 3.1, 0.26]} />
+                  <meshStandardMaterial color="#dcd8cc" roughness={0.7} />
+                </mesh>
+              ))}
+              <mesh position={[0, 2.98, 0]}>
+                <boxGeometry args={[1.72, 0.18, 0.26]} />
+                <meshStandardMaterial color="#dcd8cc" roughness={0.7} />
+              </mesh>
+              <mesh position={[0.42, 1.4, 0.11]}>
+                <sphereGeometry args={[0.06, 10, 10]} />
+                <meshStandardMaterial color="#c9b46e" metalness={0.7} roughness={0.4} />
+              </mesh>
+              <mesh position={[0, 0.03, 0.35]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[1.1, 0.1]} />
+                <meshStandardMaterial color="#fff3d8" emissive="#fff3d8" emissiveIntensity={0.9} />
+              </mesh>
+            </>
+          }
+        />
         <pointLight position={[0, 1.5, 0.7]} intensity={3} distance={4} decay={2} color="#fff3d8" />
       </Interactive>
     </>

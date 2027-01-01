@@ -6,6 +6,7 @@ import { cavePaintingTex, rockTex, withRepeat } from "@/lib/textures";
 import { startTransition } from "@/lib/transitionBus";
 import { lookPose } from "@/lib/cameraBus";
 import { Interactive } from "../Interactive";
+import { Gltf } from "../Gltf";
 
 const BONE = { color: "#d8cfb8", roughness: 0.9 };
 const seededRock = (n: number) => {
@@ -14,7 +15,7 @@ const seededRock = (n: number) => {
 };
 
 function Skull({ scale = 1 }: { scale?: number }) {
-  return (
+  const procedural = (
     <group scale={scale}>
       {/* cranium */}
       <mesh position={[0, 0.34, 0]} scale={[0.9, 1, 1.05]}>
@@ -48,6 +49,7 @@ function Skull({ scale = 1 }: { scale?: number }) {
       </mesh>
     </group>
   );
+  return <Gltf url="/models/prehistoric/skull.glb" scale={scale} fallback={procedural} />;
 }
 
 function AnimalSkull({
@@ -101,14 +103,8 @@ function Ribcage() {
     }),
     [],
   );
-  return (
-    <Interactive
-      id="prehistoric-ribcage"
-      label="Periksa tulang rusuk & tengkorak hewan"
-      contentId="prehistoric-ribcage"
-      focus={focus}
-    >
-      <group>
+  const procedural = (
+    <group>
       {ribsZ.map((z, i) => (
         <mesh key={z} position={[1.65, 0.06, z]} scale={[0.72, 1.2 - i * 0.04, 1]}>
           <torusGeometry args={[0.95, 0.065, 8, 20, Math.PI]} />
@@ -127,7 +123,16 @@ function Ribcage() {
         </mesh>
       ))}
       <AnimalSkull position={[1.62, 0.16, -4.55]} rotation={[0.1, 0.35, 0.15]} />
-      </group>
+    </group>
+  );
+  return (
+    <Interactive
+      id="prehistoric-ribcage"
+      label="Periksa tulang rusuk & tengkorak hewan"
+      contentId="prehistoric-ribcage"
+      focus={focus}
+    >
+      <Gltf url="/models/prehistoric/ribcage.glb" fallback={procedural} />
     </Interactive>
   );
 }
@@ -158,6 +163,17 @@ export function PrehistoricWorld() {
   const paint2 = useMemo(() => cavePaintingTex(2), []);
   const paint3 = useMemo(() => cavePaintingTex(3), []);
   const paintMat = { transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 };
+  const caveMaps = useMemo(
+    () => [
+      { material: "cave-wall", map: rock },
+      { material: "cave-floor", map: floorTex },
+      { material: "cave-stalactite", map: rock },
+      { material: "cave-boulder", map: rock },
+      { material: "cave-end-rock", map: rock },
+    ],
+    [rock, floorTex],
+  );
+  const slabMaps = useMemo(() => [{ material: "slab-rock", map: rock }], [rock]);
 
   return (
     <>
@@ -169,53 +185,75 @@ export function PrehistoricWorld() {
       <pointLight position={[0, 2.9, 1.4]} intensity={30} distance={16} decay={2} color="#ffb066" />
       <pointLight position={[0, 3.0, -5.5]} intensity={26} distance={15} decay={2} color="#d9a878" />
 
-      {/* uneven cave tunnel shell (runs along Z from +5.5 to -11.5) */}
-      <mesh
-        position={[0, 2.55, -3.0]}
-        rotation={[Math.PI / 2, 0, 0]}
-        scale={[1.2, 1, 0.85]}
-        geometry={shell}
-      >
-        <meshStandardMaterial
-          map={rock}
-          side={THREE.BackSide}
-          roughness={1}
-          color="#b7a086"
-          flatShading
-        />
-      </mesh>
-      {/* tunnel floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -3.0]}>
-        <planeGeometry args={[8.2, 19]} />
-        <meshStandardMaterial map={floorTex} color="#8b7660" roughness={1} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -3.0]}>
-        <planeGeometry args={[2.4, 18.5]} />
-        <meshStandardMaterial color="#5c4833" roughness={1} />
-      </mesh>
-      {/* rocky protrusions along ceiling & floor edges */}
-      {([
-        [-2.4, 4.45, -1.4, 1.1],
-        [2.1, 4.45, -4.6, 1.0],
-        [-1.0, 4.55, -7.6, 1.15],
-        [2.5, 4.55, -8.8, 0.9],
-      ] as const).map(([x, y, z, h], i) => (
-        <mesh key={i} position={[x, y, z]} rotation={[Math.PI, 0, 0]}>
-          <coneGeometry args={[0.28, h, 7]} />
-          <meshStandardMaterial map={rock} color="#8a7562" roughness={1} />
-        </mesh>
-      ))}
-      {([
-        [-3.0, 0.38, 0.6, 0.8],
-        [2.9, 0.45, 0.4, 0.95],
-        [-2.9, 0.4, -3.6, 0.85],
-        [-2.6, 0.34, -8.6, 0.7],
-      ] as const).map(([x, y, z, s], i) => (
-        <mesh key={i} position={[x, y, z]} rotation={[i, i * 0.7, 0]} scale={[s, s * 0.7, s]}>
-          <dodecahedronGeometry args={[0.8, 0]} />
-          <meshStandardMaterial map={rock} color="#7d6a57" roughness={1} />
-        </mesh>
-      ))}
+      {/* uneven cave tunnel shell + floor + rocks (runs along Z from +5.5 to -11.5) */}
+      <Gltf
+        url="/models/prehistoric/cave-shell.glb"
+        maps={caveMaps}
+        fallback={
+          <>
+            <mesh
+              position={[0, 2.55, -3.0]}
+              rotation={[Math.PI / 2, 0, 0]}
+              scale={[1.2, 1, 0.85]}
+              geometry={shell}
+            >
+              <meshStandardMaterial
+                map={rock}
+                side={THREE.BackSide}
+                roughness={1}
+                color="#b7a086"
+                flatShading
+              />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -3.0]}>
+              <planeGeometry args={[8.2, 19]} />
+              <meshStandardMaterial map={floorTex} color="#8b7660" roughness={1} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -3.0]}>
+              <planeGeometry args={[2.4, 18.5]} />
+              <meshStandardMaterial color="#5c4833" roughness={1} />
+            </mesh>
+            {([
+              [-2.4, 4.45, -1.4, 1.1],
+              [2.1, 4.45, -4.6, 1.0],
+              [-1.0, 4.55, -7.6, 1.15],
+              [2.5, 4.55, -8.8, 0.9],
+            ] as const).map(([x, y, z, h], i) => (
+              <mesh key={i} position={[x, y, z]} rotation={[Math.PI, 0, 0]}>
+                <coneGeometry args={[0.28, h, 7]} />
+                <meshStandardMaterial map={rock} color="#8a7562" roughness={1} />
+              </mesh>
+            ))}
+            {([
+              [-3.0, 0.38, 0.6, 0.8],
+              [2.9, 0.45, 0.4, 0.95],
+              [-2.9, 0.4, -3.6, 0.85],
+              [-2.6, 0.34, -8.6, 0.7],
+            ] as const).map(([x, y, z, s], i) => (
+              <mesh key={i} position={[x, y, z]} rotation={[i, i * 0.7, 0]} scale={[s, s * 0.7, s]}>
+                <dodecahedronGeometry args={[0.8, 0]} />
+                <meshStandardMaterial map={rock} color="#7d6a57" roughness={1} />
+              </mesh>
+            ))}
+            {([
+              [-2.2, 1.2, -10.75, 1.85],
+              [-0.8, 0.85, -10.55, 1.45],
+              [0.9, 1.3, -10.65, 1.75],
+              [2.3, 1.05, -10.8, 1.55],
+              [-1.65, 2.75, -10.85, 1.55],
+              [0.15, 2.65, -10.7, 1.85],
+              [1.75, 2.55, -10.9, 1.4],
+              [0, 0.45, -10.5, 1.25],
+              [0.35, 3.75, -10.75, 1.35],
+            ] as const).map(([x, y, z, s], i) => (
+              <mesh key={i} position={[x, y, z]} rotation={[i * 0.7, i * 0.5, i * 0.9]}>
+                <dodecahedronGeometry args={[s, 0]} />
+                <meshStandardMaterial map={rock} color="#7a6755" roughness={1} flatShading />
+              </mesh>
+            ))}
+          </>
+        }
+      />
 
       {/* pigment painted straight onto the LEFT rock wall — interactive, "About Me" (dummy) */}
       <Interactive
@@ -251,25 +289,40 @@ export function PrehistoricWorld() {
         position={[1.55, 0, -0.7]}
         rotation={[0, -0.35, 0]}
       >
-        <mesh position={[0, 0.18, 0]}>
-          <boxGeometry args={[1.8, 0.36, 1.1]} />
-          <meshStandardMaterial map={rock} color="#7a6a58" roughness={1} />
-        </mesh>
+        <Gltf
+          url="/models/prehistoric/slab.glb"
+          maps={slabMaps}
+          fallback={
+            <mesh position={[0, 0.18, 0]}>
+              <boxGeometry args={[1.8, 0.36, 1.1]} />
+              <meshStandardMaterial map={rock} color="#7a6a58" roughness={1} />
+            </mesh>
+          }
+        />
         <group position={[0, 0.36, 0]}>
           <Skull scale={1.15} />
         </group>
-        <mesh position={[0.58, 0.42, 0.15]} rotation={[0.2, 0.4, 1.3]}>
-          <cylinderGeometry args={[0.04, 0.035, 0.58, 8]} />
-          <meshStandardMaterial color="#d3c9b1" roughness={0.9} />
-        </mesh>
-        <mesh position={[-0.58, 0.41, 0.2]} rotation={[0.1, -0.3, 1.45]}>
-          <cylinderGeometry args={[0.035, 0.03, 0.48, 8]} />
-          <meshStandardMaterial color="#cfc5ac" roughness={0.9} />
-        </mesh>
-        <mesh position={[0.62, 0.41, -0.25]} rotation={[1.5, 0, 0.3]}>
-          <cylinderGeometry args={[0.03, 0.03, 0.42, 8]} />
-          <meshStandardMaterial color="#cfc5ac" roughness={0.9} />
-        </mesh>
+        {(
+          [
+            [0.58, 0.42, 0.15, [0.2, 0.4, 1.3], 0.58],
+            [-0.58, 0.41, 0.2, [0.1, -0.3, 1.45], 0.48],
+            [0.62, 0.41, -0.25, [1.5, 0, 0.3], 0.42],
+          ] as [number, number, number, [number, number, number], number][]
+        ).map(([x, y, z, r, len], i) => (
+          <Gltf
+            key={i}
+            url="/models/prehistoric/bone.glb"
+            position={[x, y, z]}
+            rotation={r}
+            scale={[0.9, len / 0.72, 0.9]}
+            fallback={
+              <mesh position={[x, y, z]} rotation={r}>
+                <cylinderGeometry args={[0.04, 0.035, len, 8]} />
+                <meshStandardMaterial {...BONE} />
+              </mesh>
+            }
+          />
+        ))}
       </Interactive>
 
       {/* large animal ribcage + skull decoration on the right side */}
@@ -277,32 +330,20 @@ export function PrehistoricWorld() {
       {/* loose bones further down the tunnel */}
       {([[-2.1, 0.12, -6.4, 0.7], [-2.35, 0.1, -6.9, -0.4], [0.7, 0.1, -8.9, 0.2]] as const).map(
         ([x, y, z, r], i) => (
-          <mesh key={i} position={[x, y, z]} rotation={[Math.PI / 2, 0, r]}>
-            <cylinderGeometry args={[0.045, 0.03, 0.72, 8]} />
-            <meshStandardMaterial {...BONE} />
-          </mesh>
+          <Gltf
+            key={i}
+            url="/models/prehistoric/bone.glb"
+            position={[x, y, z]}
+            rotation={[Math.PI / 2, 0, r]}
+            fallback={
+              <mesh position={[x, y, z]} rotation={[Math.PI / 2, 0, r]}>
+                <cylinderGeometry args={[0.045, 0.03, 0.72, 8]} />
+                <meshStandardMaterial {...BONE} />
+              </mesh>
+            }
+          />
         ),
       )}
-
-      {/* rough rocks closing the far end of the tunnel */}
-      <group>
-        {([
-          [-2.2, 1.2, -10.75, 1.85],
-          [-0.8, 0.85, -10.55, 1.45],
-          [0.9, 1.3, -10.65, 1.75],
-          [2.3, 1.05, -10.8, 1.55],
-          [-1.65, 2.75, -10.85, 1.55],
-          [0.15, 2.65, -10.7, 1.85],
-          [1.75, 2.55, -10.9, 1.4],
-          [0, 0.45, -10.5, 1.25],
-          [0.35, 3.75, -10.75, 1.35],
-        ] as const).map(([x, y, z, s], i) => (
-          <mesh key={i} position={[x, y, z]} rotation={[i * 0.7, i * 0.5, i * 0.9]}>
-            <dodecahedronGeometry args={[s, 0]} />
-            <meshStandardMaterial map={rock} color="#7a6755" roughness={1} flatShading />
-          </mesh>
-        ))}
-      </group>
 
       {/* glowing cave mouth BEHIND the visitor, shaped to the tunnel opening */}
       <Interactive

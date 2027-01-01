@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import gsap from "gsap";
 import {
   crumpleTex,
   exitSignTex,
@@ -18,6 +17,8 @@ import { useStore } from "@/lib/store";
 import { startTransition } from "@/lib/transitionBus";
 import { curtainPosition, WORLD_IDS, WORLD_INFO, type WorldId } from "@/lib/views";
 import { Interactive } from "./Interactive";
+import { CurtainPair } from "./Curtain";
+import { Gltf } from "./Gltf";
 
 const WALL_R = 9.9;
 const WALL_H = 4.0;
@@ -228,8 +229,6 @@ function HallCurtain({ world }: { world: WorldId }) {
   const rotY = Math.atan2(-pos[0], -pos[2]);
   const info = WORLD_INFO[world];
   const [opening, setOpening] = useState(false);
-  const leftRef = useRef<THREE.Group>(null);
-  const rightRef = useRef<THREE.Group>(null);
 
   const activate = () => {
     const st = useStore.getState();
@@ -237,32 +236,6 @@ function HallCurtain({ world }: { world: WorldId }) {
     setOpening(true);
     startTransition(world, "suck");
   };
-
-  useEffect(() => {
-    if (!opening) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const d = reduced ? 0.05 : 0.7;
-    const l = leftRef.current;
-    const r = rightRef.current;
-    if (l) {
-      gsap.to(l.position, { x: -1.58, duration: d, ease: "power2.in" });
-      gsap.to(l.scale, { x: 0.4, duration: d, ease: "power2.in" });
-    }
-    if (r) {
-      gsap.to(r.position, { x: 1.58, duration: d, ease: "power2.in" });
-      gsap.to(r.scale, { x: 0.4, duration: d, ease: "power2.in" });
-    }
-    return () => {
-      if (l) {
-        gsap.killTweensOf(l.position);
-        gsap.killTweensOf(l.scale);
-      }
-      if (r) {
-        gsap.killTweensOf(r.position);
-        gsap.killTweensOf(r.scale);
-      }
-    };
-  }, [opening]);
 
   return (
     <Interactive
@@ -289,37 +262,10 @@ function HallCurtain({ world }: { world: WorldId }) {
         <meshStandardMaterial color="#2c2319" roughness={0.95} />
       </mesh>
 
-      {/* left drape (closed, meets at centre) */}
-      <group ref={leftRef} position={[-0.66, 1.72, 0.12]}>
-        <mesh>
-          <boxGeometry args={[1.3, 3.3, 0.16]} />
-          <meshStandardMaterial color="#46638c" roughness={1} />
-        </mesh>
-        {([-0.36, 0, 0.36] as const).map((fx) => (
-          <mesh key={fx} position={[fx, 0, 0.085]}>
-            <boxGeometry args={[0.055, 3.28, 0.04]} />
-            <meshStandardMaterial color="#35507a" roughness={1} />
-          </mesh>
-        ))}
+      <group position={[0, 0.07, 0.08]}>
+        <CurtainPair open={opening} halfWidth={1.29} height={3.3} color="#46638c" accent="#b8913f" />
       </group>
-      {/* right drape */}
-      <group ref={rightRef} position={[0.66, 1.72, 0.12]}>
-        <mesh>
-          <boxGeometry args={[1.3, 3.3, 0.16]} />
-          <meshStandardMaterial color="#46638c" roughness={1} />
-        </mesh>
-        {([-0.36, 0, 0.36] as const).map((fx) => (
-          <mesh key={fx} position={[fx, 0, 0.085]}>
-            <boxGeometry args={[0.055, 3.28, 0.04]} />
-            <meshStandardMaterial color="#35507a" roughness={1} />
-          </mesh>
-        ))}
-      </group>
-      {/* valance + gold rod */}
-      <mesh position={[0, 3.16, 0.14]}>
-        <boxGeometry args={[2.72, 0.48, 0.2]} />
-        <meshStandardMaterial color="#3a5276" roughness={1} />
-      </mesh>
+      {/* gold rod */}
       <mesh position={[0, 3.46, 0.16]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.055, 0.055, 3.15, 10]} />
         <meshStandardMaterial color="#a8853f" metalness={0.8} roughness={0.4} />
@@ -474,6 +420,20 @@ export function GrandHall() {
     [],
   );
   const exitGlow = useMemo(() => exitSignTex(), []);
+  const gateMaps = useMemo(
+    () => [
+      { material: "gate-left", map: woodTex(33, "#3d4a5c", "#1a222c") },
+      { material: "gate-right", map: woodTex(34, "#3d4a5c", "#1a222c") },
+    ],
+    [],
+  );
+  const corridorMaps = useMemo(
+    () => [
+      { material: "corridor-floor", map: floorTex, color: "#b09e88" },
+      { material: "corridor-wall", map: wallTex, color: "#b8c6e0" },
+    ],
+    [floorTex, wallTex],
+  );
 
   return (
     <>
@@ -564,51 +524,64 @@ export function GrandHall() {
         </group>
       ))}
       {/* railing */}
-      <mesh position={[0, 4.98, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[9.22, 0.055, 8, 84]} />
-        <meshStandardMaterial color="#7d6735" metalness={0.7} roughness={0.45} />
-      </mesh>
-      {Array.from({ length: 28 }).map((_, i) => {
-        const a = (i / 28) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[Math.sin(a) * 9.22, 4.5, Math.cos(a) * 9.22]}>
-            <cylinderGeometry args={[0.032, 0.032, 1.0, 8]} />
-            <meshStandardMaterial color="#e2dccb" metalness={0.2} roughness={0.6} />
-          </mesh>
-        );
-      })}
+      <Gltf
+        url="/models/hall/railing.glb"
+        fallback={
+          <>
+            <mesh position={[0, 4.98, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[9.22, 0.055, 8, 84]} />
+              <meshStandardMaterial color="#7d6735" metalness={0.7} roughness={0.45} />
+            </mesh>
+            {Array.from({ length: 28 }).map((_, i) => {
+              const a = (i / 28) * Math.PI * 2;
+              return (
+                <mesh key={i} position={[Math.sin(a) * 9.22, 4.5, Math.cos(a) * 9.22]}>
+                  <cylinderGeometry args={[0.032, 0.032, 1.0, 8]} />
+                  <meshStandardMaterial color="#e2dccb" metalness={0.2} roughness={0.6} />
+                </mesh>
+              );
+            })}
+          </>
+        }
+      />
 
       {/* red, slightly crumpled spectator seats on the balcony tiers */}
       <Seats />
 
       {/* exit corridor behind the visitor, leading back out to the fairground */}
-      <group>
-        <mesh position={[0, 0.012, 11.6]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.15, 6.2]} />
-          <meshStandardMaterial map={floorTex} roughness={0.9} color="#b09e88" />
-        </mesh>
-        {([-1.62, 1.62] as const).map((x) => (
-          <mesh key={x} position={[x, 1.85, 11.7]}>
-            <boxGeometry args={[0.36, 3.7, 5.7]} />
-            <meshStandardMaterial map={wallTex} roughness={1} color="#b8c6e0" />
-          </mesh>
-        ))}
-        <mesh position={[0, 3.78, 11.7]}>
-          <boxGeometry args={[3.7, 0.3, 5.7]} />
-          <meshStandardMaterial color="#172a52" roughness={0.95} />
-        </mesh>
-        {/* corridor archway where it meets the hall */}
-        <mesh position={[0, 3.62, 8.85]}>
-          <boxGeometry args={[3.9, 0.4, 0.5]} />
-          <meshStandardMaterial color="#d8b46a" metalness={0.45} roughness={0.5} />
-        </mesh>
-        {([-1.55, 1.55] as const).map((x) => (
-          <mesh key={x} position={[x, 1.8, 8.85]}>
-            <boxGeometry args={[0.4, 3.6, 0.5]} />
-            <meshStandardMaterial color="#22386a" roughness={0.95} />
-          </mesh>
-        ))}
-      </group>
+      <Gltf
+        url="/models/hall/exit-corridor.glb"
+        maps={corridorMaps}
+        fallback={
+          <group>
+            <mesh position={[0, 0.012, 11.6]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[3.15, 6.2]} />
+              <meshStandardMaterial map={floorTex} roughness={0.9} color="#b09e88" />
+            </mesh>
+            {([-1.62, 1.62] as const).map((x) => (
+              <mesh key={x} position={[x, 1.85, 11.7]}>
+                <boxGeometry args={[0.36, 3.7, 5.7]} />
+                <meshStandardMaterial map={wallTex} roughness={1} color="#b8c6e0" />
+              </mesh>
+            ))}
+            <mesh position={[0, 3.78, 11.7]}>
+              <boxGeometry args={[3.7, 0.3, 5.7]} />
+              <meshStandardMaterial color="#172a52" roughness={0.95} />
+            </mesh>
+            {/* corridor archway where it meets the hall */}
+            <mesh position={[0, 3.62, 8.85]}>
+              <boxGeometry args={[3.9, 0.4, 0.5]} />
+              <meshStandardMaterial color="#d8b46a" metalness={0.45} roughness={0.5} />
+            </mesh>
+            {([-1.55, 1.55] as const).map((x) => (
+              <mesh key={x} position={[x, 1.8, 8.85]}>
+                <boxGeometry args={[0.4, 3.6, 0.5]} />
+                <meshStandardMaterial color="#22386a" roughness={0.95} />
+              </mesh>
+            ))}
+          </group>
+        }
+      />
 
       {/* corridor end: exit back to the abandoned fairground */}
       <Interactive
@@ -623,24 +596,32 @@ export function GrandHall() {
           <meshStandardMaterial map={exitGlow} color="#b6d4ff" roughness={0.5} />
         </mesh>
         {/* half-open old fairground gate */}
-        <mesh position={[-0.86, 0, 0.08]} rotation={[0, 0.7, 0]}>
-          <boxGeometry args={[1.02, 2.9, 0.12]} />
-          <meshStandardMaterial map={woodTex(33, "#3d4a5c", "#1a222c")} roughness={0.9} />
-        </mesh>
-        <mesh position={[0.94, 0, 0.08]} rotation={[0, -0.5, 0]}>
-          <boxGeometry args={[1.02, 2.9, 0.12]} />
-          <meshStandardMaterial map={woodTex(34, "#3d4a5c", "#1a222c")} roughness={0.9} />
-        </mesh>
-        {([-1.3, 1.3] as const).map((x) => (
-          <mesh key={x} position={[x, 0, 0.12]}>
-            <boxGeometry args={[0.26, 3.5, 0.34]} />
-            <meshStandardMaterial color="#2c251d" roughness={0.95} />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.82, 0.12]}>
-          <boxGeometry args={[3.0, 0.34, 0.36]} />
-          <meshStandardMaterial color="#2c251d" roughness={0.95} />
-        </mesh>
+        <Gltf
+          url="/models/hall/exit-gate.glb"
+          maps={gateMaps}
+          fallback={
+            <>
+              <mesh position={[-0.86, 0, 0.08]} rotation={[0, 0.7, 0]}>
+                <boxGeometry args={[1.02, 2.9, 0.12]} />
+                <meshStandardMaterial map={woodTex(33, "#3d4a5c", "#1a222c")} roughness={0.9} />
+              </mesh>
+              <mesh position={[0.94, 0, 0.08]} rotation={[0, -0.5, 0]}>
+                <boxGeometry args={[1.02, 2.9, 0.12]} />
+                <meshStandardMaterial map={woodTex(34, "#3d4a5c", "#1a222c")} roughness={0.9} />
+              </mesh>
+              {([-1.3, 1.3] as const).map((x) => (
+                <mesh key={x} position={[x, 0, 0.12]}>
+                  <boxGeometry args={[0.26, 3.5, 0.34]} />
+                  <meshStandardMaterial color="#2c251d" roughness={0.95} />
+                </mesh>
+              ))}
+              <mesh position={[0, 1.82, 0.12]}>
+                <boxGeometry args={[3.0, 0.34, 0.36]} />
+                <meshStandardMaterial color="#2c251d" roughness={0.95} />
+              </mesh>
+            </>
+          }
+        />
         <mesh position={[0, 1.45, 0.22]}>
           <planeGeometry args={[1.5, 0.38]} />
           <meshStandardMaterial map={exitSign} emissiveMap={exitSign} emissive="#ffffff" emissiveIntensity={0.35} roughness={0.7} />
@@ -663,27 +644,34 @@ export function GrandHall() {
 
       {/* central chandelier hanging from the roof peak */}
       <group position={[0, 9.3, 0]}>
-        <mesh position={[0, ROOF_H / 2 - 0.05, 0]}>
-          <cylinderGeometry args={[0.025, 0.025, ROOF_H - 0.1, 6]} />
-          <meshStandardMaterial color="#2a241e" metalness={0.5} roughness={0.6} />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.5, 0.05, 8, 56]} />
-          <meshStandardMaterial color="#6d5827" metalness={0.75} roughness={0.45} />
-        </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.24, 0]}>
-          <torusGeometry args={[0.8, 0.04, 8, 40]} />
-          <meshStandardMaterial color="#6d5827" metalness={0.75} roughness={0.45} />
-        </mesh>
-        {Array.from({ length: 12 }).map((_, i) => {
-          const a = (i / 12) * Math.PI * 2;
-          return (
-            <mesh key={i} position={[Math.sin(a) * 1.5, 0.16, Math.cos(a) * 1.5]}>
-              <sphereGeometry args={[0.085, 10, 10]} />
-              <meshStandardMaterial color="#ffe6b8" emissive="#ffcf8a" emissiveIntensity={2.2} />
-            </mesh>
-          );
-        })}
+        <Gltf
+          url="/models/hall/chandelier.glb"
+          fallback={
+            <>
+              <mesh position={[0, ROOF_H / 2 - 0.05, 0]}>
+                <cylinderGeometry args={[0.025, 0.025, ROOF_H - 0.1, 6]} />
+                <meshStandardMaterial color="#2a241e" metalness={0.5} roughness={0.6} />
+              </mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[1.5, 0.05, 8, 56]} />
+                <meshStandardMaterial color="#6d5827" metalness={0.75} roughness={0.45} />
+              </mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.24, 0]}>
+                <torusGeometry args={[0.8, 0.04, 8, 40]} />
+                <meshStandardMaterial color="#6d5827" metalness={0.75} roughness={0.45} />
+              </mesh>
+              {Array.from({ length: 12 }).map((_, i) => {
+                const a = (i / 12) * Math.PI * 2;
+                return (
+                  <mesh key={i} position={[Math.sin(a) * 1.5, 0.16, Math.cos(a) * 1.5]}>
+                    <sphereGeometry args={[0.085, 10, 10]} />
+                    <meshStandardMaterial color="#ffe6b8" emissive="#ffcf8a" emissiveIntensity={2.2} />
+                  </mesh>
+                );
+              })}
+            </>
+          }
+        />
       </group>
 
       {/* abandoned debris */}

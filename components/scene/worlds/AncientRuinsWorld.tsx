@@ -13,6 +13,7 @@ import { cameraCtl, lookPose } from "@/lib/cameraBus";
 import { useStore } from "@/lib/store";
 import { RUINS_PORTAL_POS } from "@/lib/views";
 import { Interactive } from "../Interactive";
+import { Gltf } from "../Gltf";
 
 const MARBLE = { color: "#d9d5c8", roughness: 0.55, metalness: 0.05 };
 
@@ -21,7 +22,7 @@ type Damage = "headless" | "arm" | "cracked";
 function GreekStatue({ damage }: { damage: Damage }) {
   const hasHead = damage !== "headless";
   const hasArm = damage !== "arm";
-  return (
+  const procedural = (
     <group>
       {/* pedestal */}
       <mesh position={[0, 0.25, 0]}>
@@ -144,6 +145,12 @@ function GreekStatue({ damage }: { damage: Damage }) {
       )}
     </group>
   );
+  return (
+    <Gltf
+      url={`/models/ruins/statue-${damage === "arm" ? "armless" : damage}.glb`}
+      fallback={procedural}
+    />
+  );
 }
 
 /** Greek temple interior: statues arranged in a ritual ring around the central altar. */
@@ -206,22 +213,29 @@ function Crack({
 function Brazier({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.12, 0]}>
-        <cylinderGeometry args={[0.32, 0.4, 0.24, 10]} />
-        <meshStandardMaterial color="#4d463d" roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 0.65, 0]}>
-        <cylinderGeometry args={[0.08, 0.12, 1.0, 10]} />
-        <meshStandardMaterial color="#5c5348" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 1.22, 0]}>
-        <cylinderGeometry args={[0.4, 0.24, 0.3, 14]} />
-        <meshStandardMaterial color="#6a5f50" metalness={0.4} roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 1.5, 0]}>
-        <coneGeometry args={[0.24, 0.5, 8]} />
-        <meshStandardMaterial color="#ffb15c" emissive="#ff8a2e" emissiveIntensity={1.6} />
-      </mesh>
+      <Gltf
+        url="/models/ruins/brazier.glb"
+        fallback={
+          <>
+            <mesh position={[0, 0.12, 0]}>
+              <cylinderGeometry args={[0.32, 0.4, 0.24, 10]} />
+              <meshStandardMaterial color="#4d463d" roughness={0.95} />
+            </mesh>
+            <mesh position={[0, 0.65, 0]}>
+              <cylinderGeometry args={[0.08, 0.12, 1.0, 10]} />
+              <meshStandardMaterial color="#5c5348" roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 1.22, 0]}>
+              <cylinderGeometry args={[0.4, 0.24, 0.3, 14]} />
+              <meshStandardMaterial color="#6a5f50" metalness={0.4} roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 1.5, 0]}>
+              <coneGeometry args={[0.24, 0.5, 8]} />
+              <meshStandardMaterial color="#ffb15c" emissive="#ff8a2e" emissiveIntensity={1.6} />
+            </mesh>
+          </>
+        }
+      />
       <pointLight position={[0, 1.55, 0]} intensity={20} distance={10} decay={2} color="#ff9c4a" />
     </group>
   );
@@ -393,6 +407,20 @@ export function AncientRuinsWorld() {
       ),
     [],
   );
+  const stoneMaps = useMemo(
+    () =>
+      [
+        "altar-step1",
+        "altar-step2",
+        "altar-step3",
+        "stone-column",
+        "portal-pillar-left",
+        "portal-pillar-right",
+        "portal-lintel",
+        "portal-chunk",
+      ].map((material) => ({ material, map: stoneWall })),
+    [stoneWall],
+  );
   const [portal, setPortal] = useState<"off" | "arc" | "gather" | "on">("off");
   const portalTl = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
@@ -534,18 +562,26 @@ export function AncientRuinsWorld() {
           </mesh>
           {COLUMNS_Z.map((z) => (
             <group key={z} position={[x, 0, z]}>
-              <mesh position={[0, 0.16, 0]}>
-                <boxGeometry args={[1.0, 0.32, 1.0]} />
-                <meshStandardMaterial color="#8f8778" roughness={1} />
-              </mesh>
-              <mesh position={[0, 3.97, 0]}>
-                <cylinderGeometry args={[0.36, 0.43, 7.3, 14]} />
-                <meshStandardMaterial map={stoneWall} color="#b8ae9c" roughness={0.95} />
-              </mesh>
-              <mesh position={[0, 7.72, 0]}>
-                <boxGeometry args={[0.98, 0.28, 0.98]} />
-                <meshStandardMaterial color="#a79d8b" roughness={0.95} />
-              </mesh>
+              <Gltf
+                url="/models/ruins/column.glb"
+                maps={stoneMaps}
+                fallback={
+                  <>
+                    <mesh position={[0, 0.16, 0]}>
+                      <boxGeometry args={[1.0, 0.32, 1.0]} />
+                      <meshStandardMaterial color="#8f8778" roughness={1} />
+                    </mesh>
+                    <mesh position={[0, 3.97, 0]}>
+                      <cylinderGeometry args={[0.36, 0.43, 7.3, 14]} />
+                      <meshStandardMaterial map={stoneWall} color="#b8ae9c" roughness={0.95} />
+                    </mesh>
+                    <mesh position={[0, 7.72, 0]}>
+                      <boxGeometry args={[0.98, 0.28, 0.98]} />
+                      <meshStandardMaterial color="#a79d8b" roughness={0.95} />
+                    </mesh>
+                  </>
+                }
+              />
             </group>
           ))}
         </group>
@@ -555,36 +591,44 @@ export function AncientRuinsWorld() {
       <Brazier position={[-4.4, 0, 0.9]} />
       <Brazier position={[4.4, 0, 0.9]} />
       <group position={ALTAR}>
-        {/* stepped base */}
-        <mesh position={[0, 0.14, 0]}>
-          <boxGeometry args={[2.5, 0.28, 1.8]} />
-          <meshStandardMaterial map={stoneWall} color="#aaa08d" roughness={0.95} />
-        </mesh>
-        <mesh position={[0, 0.42, 0]}>
-          <boxGeometry args={[2.1, 0.3, 1.4]} />
-          <meshStandardMaterial map={stoneWall} color="#b8ae9b" roughness={0.95} />
-        </mesh>
-        <mesh position={[0, 0.86, 0]}>
-          <boxGeometry args={[1.7, 0.6, 1.05]} />
-          <meshStandardMaterial map={stoneWall} color="#b2a895" roughness={0.95} />
-        </mesh>
-        <mesh position={[0, 1.22, 0]}>
-          <boxGeometry args={[1.98, 0.16, 1.3]} />
-          <meshStandardMaterial color="#a59b88" roughness={0.95} />
-        </mesh>
-        {/* carved gold trim on the front */}
-        <mesh position={[0, 0.88, 0.53]}>
-          <boxGeometry args={[1.5, 0.08, 0.03]} />
-          <meshStandardMaterial color="#c2a262" metalness={0.55} roughness={0.45} />
-        </mesh>
-        <mesh position={[0, 1.44, 0]}>
-          <cylinderGeometry args={[0.42, 0.24, 0.3, 14]} />
-          <meshStandardMaterial color="#6a5f50" metalness={0.4} roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 1.72, 0]}>
-          <coneGeometry args={[0.25, 0.52, 8]} />
-          <meshStandardMaterial color="#ffb15c" emissive="#ff8a2e" emissiveIntensity={1.7} />
-        </mesh>
+        <Gltf
+          url="/models/ruins/altar.glb"
+          maps={stoneMaps}
+          fallback={
+            <>
+              {/* stepped base */}
+              <mesh position={[0, 0.14, 0]}>
+                <boxGeometry args={[2.5, 0.28, 1.8]} />
+                <meshStandardMaterial map={stoneWall} color="#aaa08d" roughness={0.95} />
+              </mesh>
+              <mesh position={[0, 0.42, 0]}>
+                <boxGeometry args={[2.1, 0.3, 1.4]} />
+                <meshStandardMaterial map={stoneWall} color="#b8ae9b" roughness={0.95} />
+              </mesh>
+              <mesh position={[0, 0.86, 0]}>
+                <boxGeometry args={[1.7, 0.6, 1.05]} />
+                <meshStandardMaterial map={stoneWall} color="#b2a895" roughness={0.95} />
+              </mesh>
+              <mesh position={[0, 1.22, 0]}>
+                <boxGeometry args={[1.98, 0.16, 1.3]} />
+                <meshStandardMaterial color="#a59b88" roughness={0.95} />
+              </mesh>
+              {/* carved gold trim on the front */}
+              <mesh position={[0, 0.88, 0.53]}>
+                <boxGeometry args={[1.5, 0.08, 0.03]} />
+                <meshStandardMaterial color="#c2a262" metalness={0.55} roughness={0.45} />
+              </mesh>
+              <mesh position={[0, 1.44, 0]}>
+                <cylinderGeometry args={[0.42, 0.24, 0.3, 14]} />
+                <meshStandardMaterial color="#6a5f50" metalness={0.4} roughness={0.7} />
+              </mesh>
+              <mesh position={[0, 1.72, 0]}>
+                <coneGeometry args={[0.25, 0.52, 8]} />
+                <meshStandardMaterial color="#ffb15c" emissive="#ff8a2e" emissiveIntensity={1.7} />
+              </mesh>
+            </>
+          }
+        />
         <pointLight position={[0, 1.8, 0]} intensity={24} distance={10} decay={2} color="#ff9c4a" />
       </group>
 
@@ -663,23 +707,31 @@ export function AncientRuinsWorld() {
 
       {/* damaged Π-shaped portal — inactive until the console powers it */}
       <group position={RUINS_PORTAL_POS}>
-        <mesh position={[-0.95, 1.3, 0]}>
-          <boxGeometry args={[0.5, 2.9, 0.55]} />
-          <meshStandardMaterial map={stoneWall} color="#9c9586" roughness={1} />
-        </mesh>
-        <mesh position={[0.95, 1.05, 0]} rotation={[0, 0, 0.02]}>
-          <boxGeometry args={[0.5, 2.4, 0.55]} />
-          <meshStandardMaterial map={stoneWall} color="#928c7e" roughness={1} />
-        </mesh>
-        <mesh position={[-0.25, 2.85, 0]} rotation={[0, 0, 0.035]}>
-          <boxGeometry args={[1.9, 0.5, 0.55]} />
-          <meshStandardMaterial map={stoneWall} color="#9c9586" roughness={1} />
-        </mesh>
-        {/* broken chunk fallen in front */}
-        <mesh position={[0.72, 0.22, 0.55]} rotation={[0.3, 0.5, 0.4]}>
-          <boxGeometry args={[0.7, 0.45, 0.5]} />
-          <meshStandardMaterial map={stoneWall} color="#8a8375" roughness={1} />
-        </mesh>
+        <Gltf
+          url="/models/ruins/portal-frame.glb"
+          maps={stoneMaps}
+          fallback={
+            <>
+              <mesh position={[-0.95, 1.3, 0]}>
+                <boxGeometry args={[0.5, 2.9, 0.55]} />
+                <meshStandardMaterial map={stoneWall} color="#9c9586" roughness={1} />
+              </mesh>
+              <mesh position={[0.95, 1.05, 0]} rotation={[0, 0, 0.02]}>
+                <boxGeometry args={[0.5, 2.4, 0.55]} />
+                <meshStandardMaterial map={stoneWall} color="#928c7e" roughness={1} />
+              </mesh>
+              <mesh position={[-0.25, 2.85, 0]} rotation={[0, 0, 0.035]}>
+                <boxGeometry args={[1.9, 0.5, 0.55]} />
+                <meshStandardMaterial map={stoneWall} color="#9c9586" roughness={1} />
+              </mesh>
+              {/* broken chunk fallen in front */}
+              <mesh position={[0.72, 0.22, 0.55]} rotation={[0.3, 0.5, 0.4]}>
+                <boxGeometry args={[0.7, 0.45, 0.5]} />
+                <meshStandardMaterial map={stoneWall} color="#8a8375" roughness={1} />
+              </mesh>
+            </>
+          }
+        />
         {/* carvings on the pillars */}
         {([-0.95, 0.95] as const).map((x) => (
           <mesh

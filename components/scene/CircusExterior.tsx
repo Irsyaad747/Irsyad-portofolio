@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import * as THREE from "three";
-import gsap from "gsap";
 import { labelTex, stripeTex, withRepeat, woodTex } from "@/lib/textures";
 import { startTransition } from "@/lib/transitionBus";
 import { cameraCtl } from "@/lib/cameraBus";
 import { useStore } from "@/lib/store";
 import { Interactive } from "./Interactive";
+import { Gltf } from "./Gltf";
+import { CurtainPair } from "./Curtain";
+
+const BLUE = "#1c4d9c";
 
 /** Closed entrance curtains: click opens the drapes, then the walkthrough transition enters. */
 function EntranceCurtain() {
-  const blue = "#1c4d9c";
   const [opening, setOpening] = useState(false);
-  const left = useRef<THREE.Group>(null);
-  const right = useRef<THREE.Group>(null);
 
   const open = () => {
     const st = useStore.getState();
@@ -22,43 +22,7 @@ function EntranceCurtain() {
     setOpening(true);
     cameraCtl.current?.lock(true);
     startTransition("hall", "enter");
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const d = reduced ? 0.02 : 0.7;
-    const l = left.current;
-    const r = right.current;
-    if (l) gsap.to(l.position, { x: -1.35, duration: d, ease: "power2.inOut" });
-    if (r) gsap.to(r.position, { x: 1.35, duration: d, ease: "power2.inOut" });
   };
-
-  useEffect(() => {
-    const l = left.current;
-    const r = right.current;
-    return () => {
-      if (l) {
-        gsap.killTweensOf(l.position);
-        gsap.killTweensOf(l.scale);
-      }
-      if (r) {
-        gsap.killTweensOf(r.position);
-        gsap.killTweensOf(r.scale);
-      }
-    };
-  }, []);
-
-  const drape = (side: -1 | 1) => (
-    <group ref={side < 0 ? left : right} position={[side * 0.53, -0.1, 0.14]}>
-      <mesh>
-        <boxGeometry args={[1.08, 2.95, 0.14]} />
-        <meshStandardMaterial color={blue} roughness={0.95} />
-      </mesh>
-      {([-0.34, 0, 0.34] as const).map((fx) => (
-        <mesh key={fx} position={[fx, 0, 0.075]}>
-          <boxGeometry args={[0.055, 2.93, 0.035]} />
-          <meshStandardMaterial color="#143a7a" roughness={1} />
-        </mesh>
-      ))}
-    </group>
-  );
 
   return (
     <Interactive
@@ -71,8 +35,9 @@ function EntranceCurtain() {
           <planeGeometry args={[2.1, 2.9]} />
           <meshStandardMaterial color="#030407" roughness={1} />
         </mesh>
-        {drape(-1)}
-        {drape(1)}
+        <group position={[0, -1.575, 0.12]}>
+          <CurtainPair open={opening} halfWidth={1.05} height={2.95} color={BLUE} accent="#a8853f" />
+        </group>
         <mesh position={[0, 1.42, 0.16]}>
           <boxGeometry args={[2.6, 0.22, 0.16]} />
           <meshStandardMaterial color="#7a5c26" metalness={0.5} roughness={0.5} />
@@ -105,6 +70,10 @@ function FerrisWheel({ position }: { position: [number, number, number] }) {
   };
   return (
     <group position={position} rotation={[0, 0, 0.065]}>
+      <Gltf
+        url="/models/exterior/ferris-wheel.glb"
+        fallback={
+          <>
       {/* leaning A-frame supports */}
       {([-1, 1] as const).map((s) =>
         ([-0.22, 0.22] as const).map((dz) => (
@@ -190,6 +159,9 @@ function FerrisWheel({ position }: { position: [number, number, number] }) {
           <meshStandardMaterial color="#7a372f" roughness={0.9} />
         </mesh>
       </group>
+          </>
+        }
+      />
     </group>
   );
 }
@@ -202,8 +174,14 @@ function Carousel({ position, stripes }: { position: [number, number, number]; s
     { a: 3.5, color: "#c9bfa8", lean: 0.16 },
   ];
   const gold = "#7d6434";
+  const maps = useMemo(() => [{ material: "carousel-canopy", map: stripes }], [stripes]);
   return (
     <group position={position} rotation={[0, 0.25, 0.055]}>
+      <Gltf
+        url="/models/exterior/carousel.glb"
+        maps={maps}
+        fallback={
+          <>
       {/* platform */}
       <mesh position={[0, 0.35, 0]}>
         <cylinderGeometry args={[2.65, 2.75, 0.7, 24]} />
@@ -277,6 +255,9 @@ function Carousel({ position, stripes }: { position: [number, number, number]; s
           <meshStandardMaterial color="#b7a37a" roughness={0.9} />
         </mesh>
       </group>
+          </>
+        }
+      />
     </group>
   );
 }
@@ -300,31 +281,49 @@ function Stall({
     () => labelTex(title, { w: 512, h: 128, bg: "#2c2a20", fg: "#c9b880", seed: title.length + 3 }),
     [title],
   );
+  const maps = useMemo(() => [{ material: "stall-wood", map: wood }], [wood]);
   return (
     <group position={position} rotation={collapsed ? [rotation[0] + 0.06, rotation[1], 0.16] : rotation}>
-      {/* counter */}
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[2.3, 1.16, 1.0]} />
-        <meshStandardMaterial map={wood} roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 1.2, 0.02]}>
-        <boxGeometry args={[2.5, 0.1, 1.18]} />
-        <meshStandardMaterial color="#4a3524" roughness={0.95} />
-      </mesh>
-      {/* posts — one snapped / leaning */}
-      {([[-1.05, -0.45], [1.05, -0.45], [-1.05, 0.45], [1.05, 0.45]] as const).map(([x, z], i) => {
-        const snapped = i === 3;
-        return (
-          <mesh
-            key={i}
-            position={snapped ? [x + 0.12, 1.55, z] : [x, 1.85, z]}
-            rotation={snapped ? [0, 0, 0.35] : [0, 0, i === 1 ? -0.07 : 0]}
-          >
-            <cylinderGeometry args={[0.055, 0.07, snapped ? 1.5 : 1.5, 8]} />
-            <meshStandardMaterial map={wood} roughness={0.95} />
-          </mesh>
-        );
-      })}
+      <Gltf
+        url="/models/exterior/stall.glb"
+        maps={maps}
+        fallback={
+          <>
+            {/* counter */}
+            <mesh position={[0, 0.58, 0]}>
+              <boxGeometry args={[2.3, 1.16, 1.0]} />
+              <meshStandardMaterial map={wood} roughness={0.95} />
+            </mesh>
+            <mesh position={[0, 1.2, 0.02]}>
+              <boxGeometry args={[2.5, 0.1, 1.18]} />
+              <meshStandardMaterial color="#4a3524" roughness={0.95} />
+            </mesh>
+            {/* posts — one snapped / leaning */}
+            {([[-1.05, -0.45], [1.05, -0.45], [-1.05, 0.45], [1.05, 0.45]] as const).map(([x, z], i) => {
+              const snapped = i === 3;
+              return (
+                <mesh
+                  key={i}
+                  position={snapped ? [x + 0.12, 1.55, z] : [x, 1.85, z]}
+                  rotation={snapped ? [0, 0, 0.35] : [0, 0, i === 1 ? -0.07 : 0]}
+                >
+                  <cylinderGeometry args={[0.055, 0.07, 1.5, 8]} />
+                  <meshStandardMaterial map={wood} roughness={0.95} />
+                </mesh>
+              );
+            })}
+            {/* abandoned goods / crates */}
+            <mesh position={[-0.62, 1.42, 0.1]} rotation={[0, 0.4, 0]}>
+              <boxGeometry args={[0.4, 0.32, 0.4]} />
+              <meshStandardMaterial color="#4a3927" roughness={0.95} />
+            </mesh>
+            <mesh position={[0.5, 1.4, -0.1]} rotation={[0.1, -0.3, 0.25]}>
+              <boxGeometry args={[0.34, 0.26, 0.34]} />
+              <meshStandardMaterial color="#5a4430" roughness={0.95} />
+            </mesh>
+          </>
+        }
+      />
       {/* awning */}
       <mesh position={[0, 2.48, 0.18]} rotation={[-0.2, 0, collapsed ? 0.1 : -0.03]}>
         <boxGeometry args={[2.75, 0.12, 1.85]} />
@@ -339,15 +338,6 @@ function Stall({
       <mesh position={[0, 2.12, 0.56]}>
         <planeGeometry args={[1.5, 0.36]} />
         <meshStandardMaterial map={sign} roughness={0.9} />
-      </mesh>
-      {/* abandoned goods / crates */}
-      <mesh position={[-0.62, 1.42, 0.1]} rotation={[0, 0.4, 0]}>
-        <boxGeometry args={[0.4, 0.32, 0.4]} />
-        <meshStandardMaterial color="#4a3927" roughness={0.95} />
-      </mesh>
-      <mesh position={[0.5, 1.4, -0.1]} rotation={[0.1, -0.3, 0.25]}>
-        <boxGeometry args={[0.34, 0.26, 0.34]} />
-        <meshStandardMaterial color="#5a4430" roughness={0.95} />
       </mesh>
     </group>
   );
@@ -411,6 +401,10 @@ function StringLights() {
 function BrokenFence({ position, rotation }: { position: [number, number, number]; rotation: [number, number, number] }) {
   return (
     <group position={position} rotation={rotation}>
+      <Gltf
+        url="/models/exterior/fence.glb"
+        fallback={
+          <>
       {[-2.4, -1.2, 0, 1.2, 2.4].map((x, i) => (
         <mesh
           key={x}
@@ -429,6 +423,9 @@ function BrokenFence({ position, rotation }: { position: [number, number, number
         <boxGeometry args={[4.7, 0.07, 0.06]} />
         <meshStandardMaterial {...DARK_IRON} />
       </mesh>
+          </>
+        }
+      />
     </group>
   );
 }
@@ -453,40 +450,51 @@ function OldBillboard({
       }),
     [],
   );
+  const maps = useMemo(() => [{ material: "billboard-wood", map: wood }], [wood]);
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[-1.35, 1.9, -0.08]} rotation={[0, 0, 0.05]}>
-        <boxGeometry args={[0.2, 4.2, 0.2]} />
-        <meshStandardMaterial map={wood} roughness={0.95} />
-      </mesh>
-      <mesh position={[1.35, 1.72, -0.08]} rotation={[0, 0, -0.12]}>
-        <boxGeometry args={[0.2, 3.75, 0.2]} />
-        <meshStandardMaterial map={wood} roughness={0.95} />
-      </mesh>
+      <Gltf
+        url="/models/exterior/billboard.glb"
+        maps={maps}
+        fallback={
+          <>
+            <mesh position={[-1.35, 1.9, -0.08]} rotation={[0, 0, 0.05]}>
+              <boxGeometry args={[0.2, 4.2, 0.2]} />
+              <meshStandardMaterial map={wood} roughness={0.95} />
+            </mesh>
+            <mesh position={[1.35, 1.72, -0.08]} rotation={[0, 0, -0.12]}>
+              <boxGeometry args={[0.2, 3.75, 0.2]} />
+              <meshStandardMaterial map={wood} roughness={0.95} />
+            </mesh>
+            <group position={[0, 3.05, 0]} rotation={[0.04, 0, 0.045]}>
+              <mesh>
+                <boxGeometry args={[3.8, 2.1, 0.16]} />
+                <meshStandardMaterial map={wood} roughness={0.95} />
+              </mesh>
+              {/* torn-away corner + peeling strip */}
+              <mesh position={[1.48, 0.66, 0.105]} rotation={[0, 0, 0.62]}>
+                <planeGeometry args={[0.66, 0.66]} />
+                <meshStandardMaterial color="#15110c" roughness={1} />
+              </mesh>
+              <mesh position={[-0.9, -0.66, 0.115]} rotation={[0, 0, 0.38]}>
+                <planeGeometry args={[0.95, 0.3]} />
+                <meshStandardMaterial color="#cbb58f" roughness={0.95} />
+              </mesh>
+            </group>
+            {/* snapped lamp arm on top */}
+            <mesh position={[0.85, 4.25, 0.04]} rotation={[0, 0, -0.55]}>
+              <cylinderGeometry args={[0.035, 0.045, 0.9, 6]} />
+              <meshStandardMaterial {...DARK_IRON} />
+            </mesh>
+          </>
+        }
+      />
       <group position={[0, 3.05, 0]} rotation={[0.04, 0, 0.045]}>
-        <mesh>
-          <boxGeometry args={[3.8, 2.1, 0.16]} />
-          <meshStandardMaterial map={wood} roughness={0.95} />
-        </mesh>
         <mesh position={[0, 0.02, 0.1]}>
           <planeGeometry args={[3.5, 1.8]} />
           <meshStandardMaterial map={poster} roughness={0.9} />
         </mesh>
-        {/* torn-away corner + peeling strip */}
-        <mesh position={[1.48, 0.66, 0.105]} rotation={[0, 0, 0.62]}>
-          <planeGeometry args={[0.66, 0.66]} />
-          <meshStandardMaterial color="#15110c" roughness={1} />
-        </mesh>
-        <mesh position={[-0.9, -0.66, 0.115]} rotation={[0, 0, 0.38]}>
-          <planeGeometry args={[0.95, 0.3]} />
-          <meshStandardMaterial color="#cbb58f" roughness={0.95} />
-        </mesh>
       </group>
-      {/* snapped lamp arm on top */}
-      <mesh position={[0.85, 4.25, 0.04]} rotation={[0, 0, -0.55]}>
-        <cylinderGeometry args={[0.035, 0.045, 0.9, 6]} />
-        <meshStandardMaterial {...DARK_IRON} />
-      </mesh>
     </group>
   );
 }
@@ -500,8 +508,14 @@ function BrokenCart({
   rotation: [number, number, number];
 }) {
   const wood = useMemo(() => woodTex(91, "#4a3524", "#22150c"), []);
+  const maps = useMemo(() => [{ material: "cart-wood", map: wood }], [wood]);
   return (
     <group position={position} rotation={rotation}>
+      <Gltf
+        url="/models/exterior/cart.glb"
+        maps={maps}
+        fallback={
+          <>
       <mesh position={[0, 0.84, 0]}>
         <boxGeometry args={[1.65, 0.72, 0.95]} />
         <meshStandardMaterial map={wood} roughness={0.95} />
@@ -541,6 +555,9 @@ function BrokenCart({
         <boxGeometry args={[0.34, 0.28, 0.34]} />
         <meshStandardMaterial color="#4a3927" roughness={0.95} />
       </mesh>
+          </>
+        }
+      />
     </group>
   );
 }
